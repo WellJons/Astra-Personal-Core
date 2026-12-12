@@ -15,3 +15,6 @@ py -3.12 -m personal_core.evidence republish
 
 
 0.46.0: personal_diagnostic_context combines guide, schema and assessment, with optional scope-limited published lessons. It never measures or executes commands. Empty lesson query skips history; a history failure does not invalidate current observations. Prefer one combined call when multiple components are needed.
+
+
+0.47.0 adds dns, https, wifi, windows_app and clock. The bilingual personal_diagnostic_route tool suggests scenarios from short keywords, with no network or command execution. Multiple matches remain ambiguous; a single match returns combined context with unknown observations. Optional stages depend on the actual task; do not mark required observations passed without evidence.

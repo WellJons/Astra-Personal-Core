@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.47.0
+- Nine read-only diagnostic topics, including new DNS, HTTP/HLS, Wi-Fi, Windows app and clock synchronization scenarios.
+- Bilingual symptom routing returns one context for a single match, candidates for ambiguous symptoms, or a supported-topic list; no automatic execution or diagnosis.
+- Incomplete Windows process enumeration is reported as unavailable instead of a false stopped status.
+
 ## 0.46.0
 - Restore 0.43.0 activity context, scoped initiative and prioritized reminders without losing 0.44/0.45 app features.
 - Combined read-only diagnostic context for RTSP, republish, VPN and SMTP: guide, observation schema, assessment and optional published historical lessons in one call.

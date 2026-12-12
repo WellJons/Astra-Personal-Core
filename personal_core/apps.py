@@ -60,6 +60,8 @@ def enumerate_registered_processes(names):
         entry=PROCESSENTRY32W()
         entry.dwSize=ctypes.sizeof(entry)
         ok=first(handle,ctypes.byref(entry))
+        if not ok:
+            return {"status":"unavailable","error":"process_enumeration_failed","processes":[],"unverified":[]}
         while ok:
             if entry.szExeFile.casefold() in wanted:
                 pid=int(entry.th32ProcessID)
@@ -77,6 +79,8 @@ def enumerate_registered_processes(names):
                     finally:
                         close(proc)
             ok=nxt(handle,ctypes.byref(entry))
+        if ctypes.get_last_error()!=18:
+            return {"status":"unavailable","error":"process_enumeration_incomplete","processes":[],"unverified":[]}
     finally:
         close(handle)
     return {"status":"ok","processes":processes,"unverified":unverified}
