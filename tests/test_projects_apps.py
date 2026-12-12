@@ -47,7 +47,7 @@ class AppsTest(unittest.TestCase):
             self.assertEqual(added["status"],"registered")
             self.assertTrue(added["binary_verified"])
             self.assertFalse(added["launch_requested"])
-            self.assertEqual(register_app("example",self.exe,confirmed=True)["status"],"invalid_or_unavailable")
+            self.assertEqual(register_app("example",self.exe,confirmed=True)["status"],"already_registered")
             self.assertEqual(unregister_app("example")["status"],"explicit_request_required")
             removed=unregister_app("example",confirmed=True)
             self.assertTrue(removed["removed"])

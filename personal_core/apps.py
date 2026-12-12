@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -223,7 +224,10 @@ def app_status():
 def register_app(alias,path,*,confirmed=False):
     if confirmed is not True:
         return {"status":"explicit_request_required","registered":False}
-    result=app_store().add(alias,path,confirmed=True)
+    try:
+        result=app_store().add(alias,path,confirmed=True)
+    except sqlite3.IntegrityError:
+        return {"status":"already_registered","alias":alias,"registered":False}
     return {"status":"registered","alias":result["alias"],"binary_verified":True,
             "launch_requested":False}
 
