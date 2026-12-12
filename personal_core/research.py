@@ -35,6 +35,9 @@ def conversation_policy(preferences=None):
     else:
         rules.append("Prefer continuing useful independent work in the current turn; use checkpoints for genuinely long or interruptible tasks.")
     rules.append("Offer a relevant next step only when it materially helps; do not manufacture more work after a completed task." if initiative=="suggest" else "Wait for the user's request before proposing unrelated additional work.")
+    if initiative=="suggest":
+        rules.append("When the owner asks to improve or automate a recurring work/development workflow, or a repeated approved diagnostic pattern is apparent, consult personal_initiative_suggestions and present evidence-backed proposals only; never create, schedule or execute them without review.")
+    rules.append("For requested Linux SSH diagnostics, if multiple fixed read-only checks are needed, use personal_ssh_batch_preview and pass its exact remote_command as one invocation to the existing SSH connector. Preserve the connector target and approval flow; a preview is not execution.")
     rules.append("When supplying PowerShell, CMD or SSH commands, put each complete command on one line." if commands=="single_line" else "Use the command formatting most readable for the task.")
     return {"style":"native","persona":"preserve_native","natural_followup":True,"avoid_empty_signoff":True,
             "continue_in_same_turn":continuation=="same_turn","preferences":{"language":language,"detail":detail,"commands":commands,"initiative":initiative,"work_continuation":continuation},
