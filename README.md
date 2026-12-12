@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.32.0
+- Added the official Astra music_provider capability for Windows system media sessions. The native music hub can show current title/artist/album and control play, pause, next and previous when Media fallback is enabled.
+- No account login, browser scraping, catalogue search, or direct service playback is claimed; those stay unavailable until an official service adapter is configured.
+- Fixed manifest/module version drift: staging and bundle verification now fail if plugin.toml and personal_core.__version__ differ.
+
 ## 0.31.1
 - Fixed cancellation during the SQLite due-reminder claim: the worker is allowed to finish and any un-fired claim is released, so disabling/re-enabling the listener in the same Astra process cannot strand a reminder in dispatching state.
 - Added a regression test that cancels during a deliberately blocked claim, then verifies the reminder can still be delivered once.
@@ -65,6 +70,7 @@
 ## Документация
 - [Журнал поиска](docs/research-journal.md)
 - [Голосовой компаньон](docs/voice-companion.md)
+- [Провайдер системной музыки Astra](docs/music-provider.md)
 - [Резервный поиск](docs/search-provider.md)
 - [Продолжение незавершённых дел](docs/continuation.md)
 - [Естественный диалог и ограничения продолжения](docs/dialogue.md)

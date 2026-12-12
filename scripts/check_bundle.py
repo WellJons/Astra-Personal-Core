@@ -1,6 +1,7 @@
 """Check the staged runtime actually survived packing, independent of CLI integrity verification."""
 import sys
 import json
+import re
 import tomllib
 from pathlib import Path
 from zipfile import ZipFile
@@ -18,6 +19,10 @@ def check(bundle,stage):
         if m["entry"]["args"]!=["-m","src.personal_core.astra_plugin"]:
             raise ValueError("Unexpected entry")
         expected_manifest=tomllib.loads((stage/"plugin.toml").read_text(encoding="utf-8"))
+        module_source=z.read("src/personal_core/__init__.py").decode("utf-8")
+        version_match=re.search(r'^__version__\s*=\s*"([^"]+)"',module_source,re.M)
+        if not version_match or m["plugin"]["version"]!=version_match.group(1):
+            raise ValueError("Bundle manifest version differs from personal_core.__version__")
         # Compare semantic fields, not generated metadata or JSON formatting.
         for key in ("id","version","name","author"):
             if m["plugin"].get(key)!=expected_manifest["plugin"].get(key):

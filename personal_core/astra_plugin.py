@@ -1,7 +1,9 @@
 """Native SDK tools: no secondary chat, no permission elevation, no raw memory."""
 import asyncio
+import hashlib
 import sqlite3
-from astra_plugin_sdk import Plugin, tool, action, trigger, Field, BadArguments
+from astra_plugin_sdk import (Plugin, tool, action, trigger, Field, BadArguments,
+                              MusicErrorCode, MusicRefusal, MusicService, MusicSession)
 from .profile import load,public_preferences,OPTIONS,DEFAULTS
 from .diagnostics import snapshot
 from .plans import describe, CATALOG
@@ -40,6 +42,9 @@ class PersonalCorePlugin(Plugin):
         self.update_monitor=UpdateMonitor(self,check_update)
         self.reminder_monitor=ReminderMonitor(self,local_reminders)
         self.media=MediaController()
+        self.music_refresh_interval=10
+        self._music_refresh_task=None
+        self._music_session_apps={}
         self.music_library_enabled=False
         self.music_service='yandex'
         self.continuation_days=90
@@ -58,6 +63,8 @@ class PersonalCorePlugin(Plugin):
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
         self.reminder_monitor.configure(isinstance(config,dict) and config.get('reminders_enabled') is True)
+        if self._music_refresh_task is not None:
+            await self._refresh_music_snapshot()
         self.native_profile=None
         if not isinstance(config,dict) or config.get("native_profile") is not True:
             return
@@ -67,6 +74,101 @@ class PersonalCorePlugin(Plugin):
             if not isinstance(value,str) or value not in OPTIONS[key]: return
             prefs[key]=value
         self.native_profile=prefs
+
+    async def on_start(self):
+        await self._refresh_music_snapshot()
+        self._music_refresh_task=asyncio.create_task(self._music_snapshot_loop())
+
+    async def _music_snapshot_loop(self):
+        while True:
+            await asyncio.sleep(self.music_refresh_interval)
+            if not self.media.enabled:
+                continue
+            try:
+                await self._refresh_music_snapshot()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                self._music_session_apps={}
+                self.music.publish(
+                    [MusicService("windows-media","$music.windows_media.name",status="error")], []
+                )
+
+    async def _refresh_music_snapshot(self):
+        service_id="windows-media"
+        service_name="$music.windows_media.name"
+        if not self.media.enabled or self.media.platform!="win32":
+            self._music_session_apps={}
+            self.music.publish([MusicService(service_id,service_name,status="disabled")],[])
+            return
+        result=await self.media.sessions()
+        if result.get("status")!="ok":
+            self._music_session_apps={}
+            status="disabled" if result.get("status") in ("disabled","unsupported") else "error"
+            self.music.publish([MusicService(service_id,service_name,status=status)],[])
+            return
+        session_apps={}
+        sessions=[]
+        allowed_controls=("play","pause","next","previous")
+        for row in result.get("sessions",[]):
+            app=row.get("app_id")
+            if not isinstance(app,str) or not app or row.get("ambiguous_app_id"):
+                continue
+            session_key="win-"+hashlib.sha256(app.encode("utf-8")).hexdigest()[:20]
+            session_apps[session_key]=app
+            controls=[name for name in allowed_controls if name in row.get("commands",[])]
+            playback=str(row.get("playback","stopped")).casefold()
+            if playback not in ("playing","paused","stopped","buffering"):
+                playback="stopped"
+            sessions.append(MusicSession(
+                session_key=session_key,
+                service_id=service_id,
+                this_device=True,
+                device_name=app,
+                shared_app_hints=[app],
+                status=playback,
+                title=row.get("title",""),
+                artist=row.get("artist",""),
+                album=row.get("album",""),
+                position_seconds=max(0.0,float(row.get("position_seconds") or 0)),
+                duration_seconds=max(0.0,float(row.get("duration_seconds") or 0)),
+                controls=controls,
+            ))
+        self._music_session_apps=session_apps
+        self.music.publish(
+            [MusicService(service_id,service_name,status="ready",can_search=False,can_play=False)],
+            sessions,
+        )
+
+    async def music_control(self, request):
+        app=self._music_session_apps.get(request.session_key)
+        if app is None:
+            raise MusicRefusal(MusicErrorCode.NOT_FOUND,"Медиасессия больше недоступна.")
+        if request.action not in ("play","pause","next","previous"):
+            raise MusicRefusal(MusicErrorCode.NOT_SUPPORTED,"Это действие не поддерживается системной медиасессией.")
+        result=await self.media.control(app,request.action)
+        if result.get("accepted") is True:
+            return
+        status=result.get("status")
+        if status in ("disabled","unsupported","dependency_unavailable"):
+            code=MusicErrorCode.NOT_CONFIGURED
+        elif status in ("no_session","ambiguous_session"):
+            code=MusicErrorCode.NO_ACTIVE_DEVICE
+        elif status=="unsupported_command":
+            code=MusicErrorCode.NOT_SUPPORTED
+        else:
+            code=MusicErrorCode.UNAVAILABLE
+        raise MusicRefusal(code,"Windows не приняла команду управления медиасессией.")
+
+    def _music_provider_status(self):
+        return {
+            "enabled":self.media.enabled and self.media.platform=="win32",
+            "session_count":len(self.music.snapshot.sessions),
+            "controls":["play","pause","next","previous"],
+            "catalogue_search":False,
+            "direct_playback":False,
+            "refresh_interval_seconds":self.music_refresh_interval,
+        }
 
     async def web_search(self, request):
         return await self.search_provider.search(request)
@@ -89,6 +191,10 @@ class PersonalCorePlugin(Plugin):
         self.reminder_monitor.listeners("on_reminder_due" in active_types)
 
     async def on_shutdown(self):
+        if self._music_refresh_task is not None:
+            self._music_refresh_task.cancel()
+            await asyncio.gather(self._music_refresh_task,return_exceptions=True)
+            self._music_refresh_task=None
         await self.return_monitor.close()
         await self.voice_companion.close()
         await self.update_monitor.close()
@@ -393,7 +499,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_reminder_add","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_reminder_add","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

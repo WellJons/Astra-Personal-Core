@@ -2,21 +2,21 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 candidate |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
-| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 | 92 |
-| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 | 88 |
-| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 | 80 |
-| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 | 95 |
-| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 | 65 |
-| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 | 84 |
-| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 | 80 |
-| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 | 55 |
-| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
-| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
-| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 75 | 76 | 77 |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 | 0.31.1 | 0.32.0 candidate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
+| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 | 92 | 92 | 92 |
+| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 | 88 | 88 | 88 |
+| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 | 80 | 80 | 80 |
+| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
+| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 72 |
+| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 | 84 | 84 | 84 |
+| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 | 80 | 80 | 80 |
+| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 | 55 | 55 | 55 |
+| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
+| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
+| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 76 | 76 | 77 | 77 | 78 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
 
@@ -42,4 +42,6 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 
 0.31.0: persistent one-time reminders with local storage and owner-configured native trigger delivery; no new host permission IDs, chat messaging, recurrence or command execution. Dialogue guidance prioritizes actual continuation, natural casual conversation and honest handling of search limits. Initiative suggestions expose their evidence window and latest successful run. CI and official bundle conformance pass; live trigger delivery and installed-desktop acceptance remain unverified; overall estimate 77%.
 
-0.31.1 candidate: cancellation during the asynchronous SQLite claim is now handled without leaving a reminder stranded in dispatching state. A dedicated regression test covers cancel-while-claiming, release and subsequent single delivery. No new capability or permission; readiness score unchanged.
+0.31.1: cancellation during the asynchronous SQLite claim is handled without leaving a reminder stranded in dispatching state. A regression test covers cancel-while-claiming, release and subsequent single delivery. No new capability or permission; readiness score unchanged. The 0.31.1 bundle manifest remained at 0.31.0; this is corrected below and is now guarded by bundle verification.
+
+0.32.0 candidate: the official music_provider capability now publishes Windows system media sessions into Astra's native music hub and routes play/pause/next/previous to the exact reported app session. It is gated by the existing Media fallback opt-in, uses no account credentials and adds no permission. Search, catalogue playback and live desktop acceptance remain out of scope. Bundle checks now enforce manifest/module version equality. Overall estimate 78%.

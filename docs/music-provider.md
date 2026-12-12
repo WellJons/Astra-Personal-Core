@@ -1,0 +1,25 @@
+# Windows media provider (0.32.0)
+
+Personal Core declares Astra's official music_provider capability and reports Windows Global System Media Transport Controls (GSMTC) sessions to the native Astra music hub.
+
+## What appears in Astra
+
+When Media fallback is enabled, the provider polls the current Windows media sessions every 10 seconds and publishes the latest whole snapshot:
+
+- track title, artist and album when Windows exposes them;
+- playback state and current position/duration when available;
+- the app identity and a safe, stable session key;
+- only the transport controls Windows reports as available: play, pause, next and previous.
+
+Astra can route those controls to the exact app session that was published. Ambiguous duplicate app IDs are omitted rather than risking control of the wrong player.
+
+## Boundaries
+
+- The existing Media fallback setting is the only opt-in. It is off by default.
+- No new host permission IDs are added. The provider uses the existing local Windows media-session bridge.
+- It does not sign in to Yandex Music, VK or Spotify; no cookies, tokens, browser scraping or DOM access.
+- Catalogue search, queue retrieval and direct track playback are not implemented. Service-specific search links remain a separate explicit-request feature.
+- This provider requires Astra and the plugin to be running on Windows. It is not an OS-level background service; if Astra is closed, no live polling or control is available.
+- On non-Windows platforms the provider reports itself disabled and publishes no sessions.
+
+This is a native media-session bridge, not full parity with a service-specific Music Controller plugin.

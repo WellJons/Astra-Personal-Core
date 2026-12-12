@@ -33,5 +33,6 @@
   "config.work_continuation.title": "How to continue work",
   "config.work_continuation.description": "Complete several safe steps in the same response, or save a checkpoint first. Does not change Astra's host time limit.",
   "config.continuation_days.title": "Unfinished project lookback",
-  "config.continuation_days.description": "How far back to show saved unfinished projects: 14, 30, 90 or 180 days."
+  "config.continuation_days.description": "How far back to show saved unfinished projects: 14, 30, 90 or 180 days.",
+  "music.windows_media.name": "Windows media sessions"
 }

@@ -61,8 +61,15 @@ class MediaController:
                             "commands":supported(s),"playback":str(getattr(info.playback_status,"name",info.playback_status)) if info else "unknown"}
                         try:
                             props=await s.try_get_media_properties_async()
-                            row.update(title=clean_text(props.title),artist=clean_text(props.artist))
+                            row.update(title=clean_text(props.title),artist=clean_text(props.artist),
+                                       album=clean_text(getattr(props,"album_title","")))
                         except (OSError,RuntimeError,AttributeError):row["metadata_unavailable"]=True
+                        try:
+                            timeline=s.get_timeline_properties()
+                            row["position_seconds"]=max(0.0,float(timeline.position.total_seconds()))
+                            row["duration_seconds"]=max(0.0,float((timeline.end_time-timeline.start_time).total_seconds()))
+                        except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
+                            pass
                         rows.append(row)
                     if not self.active(generation):return {"status":"disabled","sessions":[]}
                     return {"status":"ok","sessions":rows,"truncated":len(sessions)>24,"reference_only":True}
