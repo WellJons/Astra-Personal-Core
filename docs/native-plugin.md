@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.11.0)
+# Native Personal Core plugin (0.12.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -47,3 +47,5 @@ In 0.9.0, use the built-in Astra plugin settings for preferences by enabling nat
 0.10.0 ignores legacy tone in both native and local preferences. Native character and voice are unchanged. The preference tool reports its source. personal_workflow_guide returns generic diagnostic checklists only, not server execution. Russian and English setting labels are provided; actual rendering depends on installed Astra.
 
 0.11.0 exposes personal_evidence_schema and personal_assess_evidence. These tools assess only provided observations; they do not execute commands or measure anything independently. See [evidence](evidence.md).
+
+0.12.0 exposes personal_save_lesson_draft and personal_find_lessons; only the operator can verify and publish exact non-sensitive content. Any chat with the plugin may read published work/development lessons. No automatic memory export, no personal/gaming access. See [knowledge](knowledge.md).

@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -28,6 +28,14 @@ class DispatchTest(unittest.TestCase):
             self.assertIn("receiver",data["missing"])
             self.assertFalse(data["root_cause_confirmed"])
             self.assertEqual(h.call_tool("personal_assess_evidence",topic="rtsp",observations_json='{"tcp":true}').json["status"],"invalid_observations")
+            with patch("personal_core.astra_plugin.propose_lesson",return_value={"id":1,"state":"draft","publication_changed":False}) as save:
+                r=h.call_tool("personal_save_lesson_draft",scope="work",symptom="test",remedy="check",evidence="synthetic").json
+                self.assertEqual(r["state"],"draft")
+                self.assertFalse(r["publication_changed"])
+                save.assert_called_once_with("work","test","check","synthetic")
+            with patch("personal_core.astra_plugin.search_published",return_value={"matches":[]}) as search:
+                self.assertEqual(h.call_tool("personal_find_lessons",scope="work",query="test").json["matches"],[])
+                search.assert_called_once_with("work","test")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

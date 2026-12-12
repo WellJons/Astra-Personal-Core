@@ -12,6 +12,8 @@ from .workspaces import Workspaces
 from .share import Handoffs,share_db
 from .apps import app_store
 from .projects import git_summary
+from .knowledge import Knowledge,SCOPES as KNOWLEDGE_SCOPES
+from .experience import Experience
 from pathlib import Path
 
 LABELS={"language":"Язык","tone":"Стиль общения","detail":"Подробность","commands":"Формат команд","initiative":"Инициативность","diagnostics":"Передача диагностики Астре"}
@@ -242,6 +244,63 @@ def launch(db_path):
         ttk.Button(ab,text=label,command=guard(fn)).pack(side="left",padx=3)
     ttk.Label(at,text="Никаких произвольных команд. Запуск не гарантирует открытие окна.").pack(anchor="w")
     guard(refresh_apps)()
+    kt=tab("Технический опыт")
+    knowledge=Knowledge(store)
+    ks=tk.StringVar(value="work")
+    kbar=ttk.Frame(kt); kbar.pack(fill="x")
+    kscope=ttk.Combobox(kbar,textvariable=ks,values=KNOWLEDGE_SCOPES,state="readonly",width=18); kscope.pack(side="left")
+    ktree=ttk.Treeview(kt,columns=("symptom","state","share"),show="headings",height=7,selectmode="browse")
+    for key,label in (("symptom","Симптом"),("state","Проверка"),("share","Доступ Астре")): ktree.heading(key,text=label)
+    ktree.column("symptom",width=420); ktree.column("state",width=110,stretch=False); ktree.column("share",width=110,stretch=False)
+    ktree.pack(fill="both",expand=True,pady=8)
+    ktext=tk.Text(kt,height=9,wrap="word",state="disabled"); ktext.pack(fill="both",expand=True)
+    records={}
+    def display_lesson(row=None):
+        ktext.configure(state="normal"); ktext.delete("1.0","end")
+        if row:
+            for field,label in (("symptom","Симптом"),("remedy","Решение"),("evidence","Доказательство")):
+                ktext.insert("end",label+":\n"+row[field]+"\n\n")
+        ktext.configure(state="disabled")
+    def refresh_knowledge():
+        ktree.delete(*ktree.get_children()); records.clear(); display_lesson()
+        for row in knowledge.list_local(ks.get()):
+            ident=str(row["id"]); records[ident]=row
+            ktree.insert("","end",iid=ident,values=(row["symptom"][:120],row["state"],"Да" if row["published"] else "Нет"))
+    def selected_lesson():
+        ids=ktree.selection()
+        if not ids: raise ValueError("Выбери запись")
+        old=records[ids[0]]
+        current=knowledge.inspect(ks.get(),old["id"])
+        if old["scope"]!=ks.get() or current["hash"]!=old["hash"] or current["state"]!=old["state"]:
+            refresh_knowledge(); raise ValueError("Запись изменилась; просмотри снова")
+        return current
+    def select_lesson(_event=None):
+        ids=ktree.selection()
+        display_lesson(records.get(ids[0]) if ids else None)
+    def verify_lesson():
+        row=selected_lesson()
+        if row["state"]!="draft": raise ValueError("Только черновик")
+        if not messagebox.askyesno("Проверка","Ты проверил решение и доказательства? Это не независимая автоматическая проверка.",parent=root): return
+        Experience(store).review(ks.get(),row["id"],True,confirmed=True); refresh_knowledge()
+    def reject_lesson():
+        row=selected_lesson()
+        if row["state"]!="draft": raise ValueError("Только черновик")
+        if not messagebox.askyesno("Отклонить","Отклонить черновик?",parent=root): return
+        Experience(store).review(ks.get(),row["id"],False,confirmed=True); refresh_knowledge()
+    def publish_lesson():
+        row=selected_lesson()
+        if row["state"]!="verified": raise ValueError("Сначала проверь решение")
+        if not messagebox.askyesno("Доступ облачной Астре","Разрешить повторное получение именно этой записи из любого чата с доступом к плагину? Проверь, что нет секретов и данных клиентов.",parent=root): return
+        knowledge.publish(ks.get(),row["id"],row["hash"],confirmed=True); refresh_knowledge()
+    def revoke_lesson():
+        row=selected_lesson(); knowledge.revoke(ks.get(),row["id"]); refresh_knowledge()
+    kscope.bind("<<ComboboxSelected>>",lambda _e:guard(refresh_knowledge)())
+    ktree.bind("<<TreeviewSelect>>",select_lesson)
+    kb=ttk.Frame(kt); kb.pack(fill="x",pady=8)
+    for label,fn in (("Обновить",refresh_knowledge),("Проверено",verify_lesson),("Отклонить",reject_lesson),("Доступ Астре",publish_lesson),("Отозвать",revoke_lesson)):
+        ttk.Button(kb,text=label,command=guard(fn)).pack(side="left",padx=3)
+    ttk.Label(kt,text="Только обезличенные рабочие знания. Доступ к личной памяти не выдаётся.").pack(anchor="w")
+    guard(refresh_knowledge)()
     root.after(100,poll); root.mainloop()
 
 def main():

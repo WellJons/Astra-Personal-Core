@@ -42,11 +42,11 @@ class Knowledge:
             db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT id,state FROM lessons WHERE scope=? AND symptom=? AND remedy=? AND evidence=? AND state IN ('draft','verified') ORDER BY id DESC LIMIT 1",(scope,*[record[k] for k in FIELDS])).fetchone()
             if row:
-                return {"id":row["id"],"state":row["state"],"duplicate":True,"published":False}
+                return {"id":row["id"],"state":row["state"],"duplicate":True,"publication_changed":False}
             count=db.execute("SELECT COUNT(*) FROM lessons WHERE scope=? AND state='draft'",(scope,)).fetchone()[0]
             if count>=MAX_DRAFTS: raise ValueError("Review existing drafts first")
             ident=db.execute("INSERT INTO lessons(scope,symptom,remedy,evidence,state) VALUES(?,?,?,?,'draft')",(scope,*[record[k] for k in FIELDS])).lastrowid
-        return {"id":ident,"state":"draft","duplicate":False,"published":False}
+        return {"id":ident,"state":"draft","duplicate":False,"publication_changed":False}
     def inspect(self,scope,ident):
         scope_check(scope)
         if type(ident) is not int or not 1<=ident<=2**63-1: raise ValueError("Invalid ID")
