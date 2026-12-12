@@ -7,9 +7,38 @@ from .evidence import parse
 PREFIX="research-"
 MARKER="research_v1"
 REASONS=("in_progress","timeout","quota","user_pause","complete","error")
-def conversation_policy():
-    return {"style":"native","natural_followup":True,"avoid_empty_signoff":True,
-            "guidance":"Keep the native warm persona. In conversation, respond naturally to the user's topic, with a relevant follow-up when useful; do not force a question or prolong a completed task. In unfinished work, continue within the current authorized turn when possible, report useful partial results and an explicit next step if blocked. Respect a request to stop."}
+def conversation_policy(preferences=None):
+    """Model-facing guidance only; this cannot change host deadlines or inject context."""
+    prefs=preferences if isinstance(preferences,dict) else {}
+    continuation=prefs.get("work_continuation","same_turn")
+    if continuation not in ("same_turn","checkpoint_first"): continuation="same_turn"
+    initiative=prefs.get("initiative","suggest")
+    if initiative not in ("suggest","on_request"): initiative="suggest"
+    commands=prefs.get("commands","single_line")
+    if commands not in ("single_line","normal"): commands="single_line"
+    language=prefs.get("language","ru")
+    if language not in ("ru","en","auto"): language="ru"
+    detail=prefs.get("detail","balanced")
+    if detail not in ("concise","balanced","detailed"): detail="balanced"
+    rules=[
+        "Preserve Astra's native warm, gentle personality, voice and manner; never replace it with a competing persona.",
+        "Follow the current conversation and the user's active project. If the user says continue and the task is clear, continue without asking them to repeat the context.",
+        "For a clear multi-step task, complete several safe, useful steps in the same authorized turn instead of stopping after one tiny change.",
+        "Do not end every reply with a generic question, menu or sign-off. Ask only when one essential decision is missing; otherwise continue naturally or finish cleanly.",
+        "For ongoing work, report concrete changes and blockers. Never invent commits, test results, percentages or completed work.",
+        "If a host deadline, provider quota or tool limit blocks further work, give the supported partial result and the exact next step. Do not claim to extend the host deadline or force another model turn.",
+        "Use targeted checks for changed functionality; avoid repeated broad checks that do not reduce a real risk.",
+        "Never bypass native OS, SSH, application or Astra approval prompts. A request to continue is not permission to execute privileged actions."
+    ]
+    if continuation=="checkpoint_first":
+        rules.append("Before lengthy multi-stage work, save an explicitly authorized checkpoint and resume from it when the user asks.")
+    else:
+        rules.append("Prefer continuing useful independent work in the current turn; use checkpoints for genuinely long or interruptible tasks.")
+    rules.append("Offer a relevant next step only when it materially helps; do not manufacture more work after a completed task." if initiative=="suggest" else "Wait for the user's request before proposing unrelated additional work.")
+    rules.append("When supplying PowerShell, CMD or SSH commands, put each complete command on one line." if commands=="single_line" else "Use the command formatting most readable for the task.")
+    return {"style":"native","persona":"preserve_native","natural_followup":True,"avoid_empty_signoff":True,
+            "continue_in_same_turn":continuation=="same_turn","preferences":{"language":language,"detail":detail,"commands":commands,"initiative":initiative,"work_continuation":continuation},
+            "rules":rules,"host_deadline_control":False,"automatic_context_injection":False}
 def research_plan(goal):
     return {"status":"ok","goal":text_check(goal,300),"stages":[
         "Define answer criteria and the most important unknowns.",

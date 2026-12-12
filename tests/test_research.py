@@ -32,5 +32,11 @@ class ResearchTest(unittest.TestCase):
     def test_plan(self):
         self.assertFalse(research_plan("Example")["executes"])
         self.assertEqual(conversation_policy()["style"],"native")
+        policy=conversation_policy({"language":"ru","commands":"single_line","initiative":"suggest","work_continuation":"same_turn"})
+        self.assertTrue(policy["avoid_empty_signoff"])
+        self.assertTrue(policy["continue_in_same_turn"])
+        self.assertFalse(policy["host_deadline_control"])
+        self.assertFalse(policy["automatic_context_injection"])
+        self.assertTrue(any("one line" in item.lower() for item in policy["rules"]))
 
 if __name__=="__main__": unittest.main()

@@ -12,7 +12,13 @@ class ProfileTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path=Path(tmp.name)/"profile.json"
     def test_default_no_sharing(self):
-        self.assertEqual(load(self.path)["diagnostics"],"off")
+        defaults=load(self.path)
+        self.assertEqual(defaults["diagnostics"],"off")
+        self.assertEqual(defaults["language"],"ru")
+        self.assertEqual(defaults["commands"],"single_line")
+        self.assertEqual(defaults["initiative"],"suggest")
+        self.assertEqual(defaults["work_continuation"],"same_turn")
+        self.assertEqual(public_preferences(self.path)["work_continuation"],"same_turn")
         self.assertNotIn("diagnostics",public_preferences(self.path))
         self.assertNotIn("tone",public_preferences(self.path))
     def test_roundtrip(self):

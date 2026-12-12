@@ -26,5 +26,9 @@
   "config.music_library_enabled.title": "Enable local music collection",
   "config.music_library_enabled.description": "Save tracks only on explicit request and recall them in Astra. Stored locally; recall may send metadata to the model. Off by default.",
   "config.music_service.title": "Preferred music service",
-  "config.music_service.description": "Used for links to saved tracks, not account access or playback."
+  "config.music_service.description": "Used for links to saved tracks, not account access or playback.",
+  "config.work_continuation.title": "How to continue work",
+  "config.work_continuation.description": "Complete several safe steps in the same response, or save a checkpoint first. Does not change Astra's host time limit.",
+  "config.continuation_days.title": "Unfinished project lookback",
+  "config.continuation_days.description": "How far back to show saved unfinished projects: 14, 30, 90 or 180 days."
 }

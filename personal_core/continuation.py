@@ -6,7 +6,8 @@ from .research import MARKER, validate
 
 SNOOZES={"snooze_1h":1,"snooze_24h":24,"snooze_7d":168}
 DECISIONS=tuple(SNOOZES)+("dismiss","restore")
-MAX_AGE_DAYS=14
+MAX_AGE_DAYS=90
+ALLOWED_AGE_DAYS=(14,30,90,180)
 
 def utc_now(): return datetime.now(timezone.utc)
 def stamp(value):
@@ -27,34 +28,41 @@ def candidate(row):
             return None
         kind="research"
         next_step=progress["pending"]
+        summary=progress["findings"]
+        extra={"goal":progress["goal"],"sources":progress["sources"]}
     elif state=="active":
         next_step=row["next_step"]
+        summary=row["summary"]
+        extra={}
     else: return None
     if not isinstance(next_step,str) or not next_step.strip(): return None
+    blockers=row["blockers"] if "blockers" in row.keys() else ""
     return {"alias":row["alias"],"title":row["title"],"revision":row["revision"],"kind":kind,
-            "state":state,"next_step":next_step,"saved_at_utc":row["created_at"],
-            "resume_tool":"personal_research_resume" if kind=="research" else "personal_project_resume"}
+            "state":state,"summary":summary,"blockers":blockers,"next_step":next_step,
+            "saved_at_utc":row["created_at"],"resume_tool":"personal_research_resume" if kind=="research" else "personal_project_resume",
+            **extra}
 
 class Continuation:
     def __init__(self,checkpoints): self.checkpoints=checkpoints
-    def suggest(self,now=None):
+    def suggest(self,now=None,max_age_days=MAX_AGE_DAYS):
+        if type(max_age_days) is not int or max_age_days not in ALLOWED_AGE_DAYS: raise ValueError('Invalid continuation horizon')
         now=utc_now() if now is None else now
         with self.checkpoints.store.connect() as db:
-            rows=db.execute("""SELECT p.alias,p.title,p.revision,h.state,h.summary,h.next_step,h.created_at
+            rows=db.execute("""SELECT p.alias,p.title,p.revision,h.state,h.summary,h.next_step,h.blockers,h.created_at
                 FROM checkpoint_projects p JOIN checkpoint_history h ON p.alias=h.alias AND p.revision=h.revision
                 LEFT JOIN continuation_feedback f ON f.alias=p.alias AND f.revision=p.revision
                 WHERE p.enabled=1 AND h.state IN ('active','blocked')
                   AND h.created_at BETWEEN ? AND ?
                   AND (f.alias IS NULL OR (f.decision='snooze' AND f.until_at<=?))
                 ORDER BY h.created_at DESC,p.alias ASC LIMIT 50""",
-                (stamp(now-timedelta(days=MAX_AGE_DAYS)),stamp(now),stamp(now)))
+                (stamp(now-timedelta(days=max_age_days)),stamp(now),stamp(now)))
             found=[]
             for row in rows:
                 item=candidate(row)
                 if item: found.append(item)
                 if len(found)==3: break
-        return {"status":"ok","candidates":found,"reference_only":True,"auto_resume":False,
-                "note":"Historical owner-enabled checkpoints, not current measurements. Offer a choice; do not execute the next step. No candidates means no eligible recent work, not no tasks."}
+        return {"status":"ok","candidates":found,"lookback_days":max_age_days,"reference_only":True,"auto_resume":False,
+                "note":"Saved owner-enabled checkpoint context, not verified current state. On an explicit continue request, read the matching checkpoint and proceed; do not execute system commands or mutate project state. If several candidates are equally relevant, ask one concise clarification."}
     def feedback(self,alias,revision,decision,now=None):
         alias_check(alias)
         if type(revision) is not int or not 1<=revision<=2**63-1 or not isinstance(decision,str) or decision not in DECISIONS:
@@ -79,9 +87,9 @@ class Continuation:
                     (alias,revision,"snooze" if until else "dismiss",until))
         return {"status":"saved","saved":True,"alias":alias,"revision":revision,"decision":decision,"until_utc":until,"auto_resume":False}
 
-def suggest_continuation():
-    if not checkpoint_db().is_file(): return {"status":"ok","candidates":[],"auto_resume":False}
-    return Continuation(local_checkpoints()).suggest()
+def suggest_continuation(max_age_days=MAX_AGE_DAYS):
+    if not checkpoint_db().is_file(): return {"status":"ok","candidates":[],"lookback_days":max_age_days,"auto_resume":False}
+    return Continuation(local_checkpoints()).suggest(max_age_days=max_age_days)
 
 def record_feedback(alias,revision,decision):
     if not checkpoint_db().is_file():return {"status":"unavailable","saved":False}

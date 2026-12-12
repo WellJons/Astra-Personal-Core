@@ -57,3 +57,5 @@ In 0.9.0, use the built-in Astra plugin settings for preferences by enabling nat
 0.15.0 provides research plans and resumable checkpoints through a dedicated enabled project alias. It does not change model deadlines, provider quotas or chat lifecycle. See [research](research.md).
 
 0.16.0 requests only fire_trigger to enable the owner-configured on_user_return event. No DOM, client or send_chat_message permissions. Disabled by default. See [return monitor](return-monitor.md).
+
+0.26.0 adds work_continuation to the local profile and native settings. Defaults are Russian, one-line console commands, helpful initiative and same-turn completion. personal_dialogue_guidance returns native-persona-preserving model guidance. These are tool-mediated preferences, not system-prompt injection; Astra must invoke the tools. The plugin cannot change the host deadline or force another turn. Project continuation now returns saved summaries, blockers, and research findings, with a configurable 14/30/90/180-day lookback (90 default).

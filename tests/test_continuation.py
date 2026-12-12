@@ -18,13 +18,29 @@ class ContinuationTest(unittest.TestCase):
         r=self.k.save(alias,0,state,summary,"" if state=="done" else "Next")
         with self.k.store.connect() as db:db.execute("UPDATE checkpoint_history SET created_at=? WHERE alias=?",(stamp(self.now-timedelta(days=days)),alias))
         return r["revision"]
-    def aliases(self,now=None):return [r["alias"] for r in self.c.suggest(now or self.now)["candidates"]]
+    def aliases(self,now=None,days=14):return [r["alias"] for r in self.c.suggest(now or self.now,days)["candidates"]]
     def test_filter(self):
         for alias,state,reason,days in (("active-one","active",None,0),("done-one","done",None,0),("paused-one","paused",None,0),("old-one","active",None,15),("blocked-one","blocked",None,0),("research-timeout","blocked","timeout",0),("research-quota","blocked","quota",0),("research-paused","paused","user_pause",0),("research-bad","active",None,0)):
             self.add(alias,state,reason,days)
         self.assertEqual(self.aliases(),["active-one","research-timeout"])
+        self.assertEqual(self.aliases(days=90),["active-one","research-timeout","old-one"])
         self.k.set_enabled("active-one",False,confirmed=True)
         self.assertEqual(self.aliases(),["research-timeout"])
+    def test_checkpoint_context_and_horizon(self):
+        self.add("active-one",days=60)
+        item=self.c.suggest(self.now)["candidates"][0]
+        self.assertEqual(item["summary"],"Completed preliminary work")
+        self.assertEqual(item["blockers"],"")
+        self.assertEqual(item["next_step"],"Next")
+        self.assertEqual(self.c.suggest(self.now)["lookback_days"],90)
+        with self.assertRaises(ValueError):self.c.suggest(self.now,45)
+    def test_research_context(self):
+        self.add("research-demo","blocked","timeout")
+        item=self.c.suggest(self.now)["candidates"][0]
+        self.assertEqual(item["goal"],"Compare")
+        self.assertEqual(item["findings"],"One source")
+        self.assertEqual(item["sources"],[])
+        self.assertEqual(item["next_step"],"Read next source")
     def test_snooze_persistent(self):
         rev=self.add("demo")
         self.assertTrue(self.c.feedback("demo",rev,"snooze_24h",self.now)["saved"])

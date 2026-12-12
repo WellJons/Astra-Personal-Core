@@ -7,13 +7,14 @@ from pathlib import Path
 
 OPTIONS = {
     "language": ("ru", "en", "auto"),
+    "work_continuation": ("same_turn", "checkpoint_first"),
     "tone": ("friendly", "neutral", "technical"),
     "detail": ("concise", "balanced", "detailed"),
     "commands": ("single_line", "normal"),
     "initiative": ("suggest", "on_request"),
     "diagnostics": ("off", "on"),
 }
-DEFAULTS = {"language":"auto","tone":"neutral","detail":"balanced","commands":"normal","initiative":"on_request","diagnostics":"off"}
+DEFAULTS = {"language":"ru","tone":"friendly","detail":"balanced","commands":"single_line","initiative":"suggest","work_continuation":"same_turn","diagnostics":"off"}
 
 def config_dir():
     if os.name=="nt":

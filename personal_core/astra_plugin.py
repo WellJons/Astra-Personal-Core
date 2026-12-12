@@ -36,6 +36,7 @@ class PersonalCorePlugin(Plugin):
         self.media=MediaController()
         self.music_library_enabled=False
         self.music_service='yandex'
+        self.continuation_days=90
         self.search_provider=SearchProvider()
 
     async def on_config_changed(self, config: dict):
@@ -46,6 +47,7 @@ class PersonalCorePlugin(Plugin):
         self.media.configure(cfg.get('media_fallback') is True,cfg.get('media_preferred_app',''))
         self.music_library_enabled=cfg.get('music_library_enabled') is True
         self.music_service=cfg.get('music_service') if cfg.get('music_service') in SERVICES else 'yandex'
+        self.continuation_days=int(cfg.get('continuation_days','90')) if str(cfg.get('continuation_days','90')) in ('14','30','90','180') else 90
         await self.voice_companion.configure(config)
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
@@ -53,7 +55,7 @@ class PersonalCorePlugin(Plugin):
         if not isinstance(config,dict) or config.get("native_profile") is not True:
             return
         prefs={}
-        for key in ("language","detail","commands","initiative"):
+        for key in ("language","detail","commands","initiative","work_continuation"):
             value=config.get(key,DEFAULTS[key])
             if not isinstance(value,str) or value not in OPTIONS[key]: return
             prefs[key]=value
@@ -99,10 +101,19 @@ class PersonalCorePlugin(Plugin):
     async def personal_preferences(self):
         try:
             prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
-            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative")}
-            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy()}
+            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative","work_continuation")}
+            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy(prefs)}
         except (ValueError,OSError):
             return {"status":"invalid_profile","preferences":{}}
+
+    @tool("Return the native conversation and work-continuation policy. Call when the user asks to continue, when a long-running task risks being cut short, or when deciding whether to suggest a next step. Preserve Astra's existing gentle personality. This is guidance only: it cannot extend host deadlines, inject chat history, send messages or bypass approvals.")
+    async def personal_dialogue_guidance(self):
+        try:
+            prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
+            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative","work_continuation")}
+            return conversation_policy(prefs)
+        except (ValueError,OSError):
+            return conversation_policy()
 
     @tool("Read OS version, architecture and home disk capacity for troubleshooting. Only available when the owner has locally enabled sharing diagnostic metrics.")
     async def personal_system_snapshot(self):
@@ -269,9 +280,9 @@ class PersonalCorePlugin(Plugin):
     async def personal_media_control(self, app_id: str, command: str):
         return await self.media.control(app_id,command)
 
-    @tool("Offer up to three recent unfinished owner-enabled projects when the user requests continuing or wants a useful next step. Excludes paused, completed, snoozed and dismissed revisions, quota blocks and old records. Use existing research resume or project resume after the user chooses. Never start or resume commands automatically. Preserve native warmth; no forced follow-up.")
+    @tool("Recover up to three recent owner-enabled unfinished project checkpoints when the user says continue and the current conversation does not already identify the task, or asks what remains. If one candidate clearly matches the current task, read its checkpoint and continue without asking the user to repeat context. If several candidates are equally plausible, ask one concise clarification. Returns saved summary, blockers, goal/findings and next step. This only reads historical context; never execute commands or mutate project state. Preserve Astra's native warm personality and do not force a follow-up after completed work.")
     async def personal_continuation(self):
-        try: return await asyncio.to_thread(suggest_continuation)
+        try: return await asyncio.to_thread(suggest_continuation,self.continuation_days)
         except (ValueError,OSError,RuntimeError): return {"status":"unavailable","candidates":[]}
 
     @tool("Record the user's explicit decision about a continuation suggestion. Use its alias and exact revision. Decision snooze_1h, snooze_24h, snooze_7d, dismiss or restore. Never infer rejection or snooze without the user requesting it. Does not change the underlying project or execute work.")
@@ -319,7 +330,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

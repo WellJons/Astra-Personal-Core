@@ -1,0 +1,22 @@
+# Natural dialogue and continuation (0.26.0)
+
+Personal Core deliberately does not install a second model, replace Astra's persona, or modify its subscription-backed inference. It exposes two model-facing resources:
+
+- personal_preferences: current response preferences plus the dialogue policy.
+- personal_dialogue_guidance: the detailed continuation policy for open-ended conversation and ongoing work.
+
+Defaults are Russian, balanced detail, one-line PowerShell/CMD/SSH commands, helpful but relevant initiative, and continuation of several safe independent steps in the same authorized response. The policy asks Astra to avoid generic sign-offs and forced questions, not stop after a trivial micro-change, keep its native warm personality, and be honest about tests, progress and blockers.
+
+work_continuation can be same_turn or checkpoint_first. The latter asks the model to save an explicitly authorized checkpoint before lengthy multi-stage work. The setting does not change model deadlines.
+
+On continue, Astra should use the current conversation first. If the active task is unclear, it may inspect the owner-enabled checkpoint list. One clearly matching project can be resumed read-only; multiple equally plausible projects require one concise clarification. Checkpoints include summary, blockers and next step; research checkpoints additionally include goal, findings and consulted sources. The lookback window can be 14, 30, 90 or 180 days.
+
+## Hard limitations
+
+- Astra must actually call these tools for the preferences to influence a response.
+- The plugin cannot inject hidden chat history or change Astra's system prompt.
+- It cannot extend a host/model timeout, prevent an upstream quota limit, or force another model turn.
+- It cannot bypass OS, SSH, app or Astra confirmation prompts.
+- A saved checkpoint is historical user-provided context, not verified current state.
+
+If a task hits a limit, the correct behavior is to provide the useful partial result, state the actual blocker, and give the precise next step. Do not pretend the task continued in the background.

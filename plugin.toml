@@ -1,8 +1,8 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.25.0"
-description = "Operator-controlled response preferences and local system diagnostics"
+version = "0.26.0"
+description = "Personalized native conversation preferences, project continuity and local tools"
 author = "WellJons"
 min_astra_version = "0.2.7"
 
@@ -40,7 +40,7 @@ schema = """
         "ru",
         "en"
       ],
-      "default": "auto",
+      "default": "ru",
       "title": "$config.language.title"
     },
     "detail": {
@@ -59,7 +59,7 @@ schema = """
         "normal",
         "single_line"
       ],
-      "default": "normal",
+      "default": "single_line",
       "title": "$config.commands.title"
     },
     "initiative": {
@@ -68,8 +68,22 @@ schema = """
         "on_request",
         "suggest"
       ],
-      "default": "on_request",
+      "default": "suggest",
       "title": "$config.initiative.title"
+    },
+    "work_continuation": {
+      "type": "string",
+      "enum": ["same_turn", "checkpoint_first"],
+      "default": "same_turn",
+      "title": "$config.work_continuation.title",
+      "description": "$config.work_continuation.description"
+    },
+    "continuation_days": {
+      "type": "string",
+      "enum": ["14", "30", "90", "180"],
+      "default": "90",
+      "title": "$config.continuation_days.title",
+      "description": "$config.continuation_days.description"
     },
     "return_enabled": {
       "type": "boolean",
