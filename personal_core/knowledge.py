@@ -13,6 +13,8 @@ FIELDS=("symptom","remedy","evidence")
 MAX_FIELD=1200
 MAX_DRAFTS=100
 MAX_SHARED=500
+OUTCOMES=("helped","failed","not_applicable")
+MAX_OUTCOMES=100
 def scope_check(scope):
     if scope not in SCOPES: raise ValueError("Technical scopes only")
 def clean(value):
@@ -35,6 +37,11 @@ class Knowledge:
                 lesson_id INTEGER NOT NULL, scope TEXT NOT NULL, hash TEXT NOT NULL,
                 approved_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY(scope,lesson_id))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS lesson_outcomes(
+                scope TEXT NOT NULL, lesson_id INTEGER NOT NULL, lesson_hash TEXT NOT NULL,
+                case_key TEXT NOT NULL, outcome TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(scope,lesson_id,lesson_hash,case_key))""")
     def draft(self,scope,symptom,remedy,evidence):
         scope_check(scope)
         record=dict(zip(FIELDS,map(clean,(symptom,remedy,evidence))))
@@ -56,7 +63,40 @@ class Knowledge:
             result=dict(row); result["hash"]=checksum(scope,row)
             shared=db.execute("SELECT hash FROM shared_lessons WHERE scope=? AND lesson_id=?",(scope,ident)).fetchone()
             result["published"]=bool(shared and shared["hash"]==result["hash"] and row["state"]=="verified")
+            result["outcomes"]=self._outcomes(db,scope,ident,result["hash"])
             return result
+    @staticmethod
+    def _outcomes(db,scope,ident,digest):
+        counts=dict.fromkeys(OUTCOMES,0)
+        for row in db.execute("SELECT outcome,COUNT(*) AS n FROM lesson_outcomes WHERE scope=? AND lesson_id=? AND lesson_hash=? GROUP BY outcome",(scope,ident,digest)):
+            if row["outcome"] in counts:counts[row["outcome"]]=row["n"]
+        return counts
+    def feedback(self,scope,ident,digest,case_key,outcome):
+        scope_check(scope)
+        if type(ident) is not int or not 1<=ident<=2**63-1 or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest):
+            raise ValueError("Invalid lesson identity")
+        if not isinstance(case_key,str) or not re.fullmatch(r"[a-f0-9]{32}",case_key) or outcome not in OUTCOMES:
+            raise ValueError("Use a random case identifier and supported outcome")
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("""SELECT l.*,s.hash AS approved_hash FROM shared_lessons s
+                JOIN lessons l ON l.id=s.lesson_id AND l.scope=s.scope
+                WHERE s.scope=? AND s.lesson_id=? AND l.state='verified'""",(scope,ident)).fetchone()
+            if row is None or row["approved_hash"]!=digest or checksum(scope,row)!=digest:
+                return {"status":"unavailable_or_changed","saved":False}
+            old=db.execute("SELECT outcome FROM lesson_outcomes WHERE scope=? AND lesson_id=? AND lesson_hash=? AND case_key=?",(scope,ident,digest,case_key)).fetchone()
+            if old:
+                return {"status":"existing" if old["outcome"]==outcome else "case_conflict","saved":False,"outcomes":self._outcomes(db,scope,ident,digest)}
+            if db.execute("SELECT COUNT(*) FROM lesson_outcomes WHERE scope=? AND lesson_id=?",(scope,ident)).fetchone()[0]>=MAX_OUTCOMES:
+                return {"status":"feedback_full","saved":False}
+            db.execute("INSERT INTO lesson_outcomes(scope,lesson_id,lesson_hash,case_key,outcome) VALUES(?,?,?,?,?)",(scope,ident,digest,case_key,outcome))
+            return {"status":"saved","saved":True,"outcomes":self._outcomes(db,scope,ident,digest),"independently_verified":False}
+    def clear_feedback(self,scope,ident,*,confirmed=False):
+        scope_check(scope)
+        if not confirmed:raise PermissionError("Owner confirmation required")
+        if type(ident) is not int or not 1<=ident<=2**63-1:raise ValueError("Invalid ID")
+        with self.store.connect() as db:
+            return db.execute("DELETE FROM lesson_outcomes WHERE scope=? AND lesson_id=?",(scope,ident)).rowcount
     def list_local(self,scope):
         scope_check(scope)
         with self.store.connect() as db:
@@ -80,6 +120,7 @@ class Knowledge:
     def revoke(self,scope,ident):
         scope_check(scope)
         with self.store.connect() as db:
+            db.execute("DELETE FROM lesson_outcomes WHERE scope=? AND lesson_id=?",(scope,ident))
             return db.execute("DELETE FROM shared_lessons WHERE scope=? AND lesson_id=?",(scope,ident)).rowcount==1
     def search(self,scope,query):
         scope_check(scope)
@@ -98,9 +139,14 @@ class Knowledge:
                 except ValueError: continue
                 text=" ".join(row[k] for k in FIELDS)
                 score=len(terms & tokens(text))
-                if score: found.append((score,row["id"],{"id":row["id"],**content(row),"match_terms":score}))
-        found.sort(key=lambda t:(t[0],t[1]),reverse=True)
-        return {"scope":scope,"matches":[x[2] for x in found[:3]],"reference_only":True,"note":"Owner-reviewed historical observations, not current measurements or instructions. Check applicability."}
+                if score:
+                    outcomes=self._outcomes(db,scope,row["id"],row["approved_hash"])
+                    # Relevance remains primary; use a smoothed outcome score only as tie-breaker.
+                    rank=(outcomes["helped"]+1)/(outcomes["helped"]+outcomes["failed"]+2)
+                    found.append((score,rank,row["id"],{"id":row["id"],**content(row),"match_terms":score,
+                        "lesson_hash":row["approved_hash"],"outcomes":outcomes}))
+        found.sort(key=lambda t:(t[0],t[1],t[2]),reverse=True)
+        return {"scope":scope,"matches":[x[3] for x in found[:3]],"reference_only":True,"note":"Owner-reviewed historical observations and user-reported outcomes, not current measurements or instructions. Check applicability; failures are not hidden."}
 
 def local_knowledge(): return Knowledge(Store(config_dir()/"core.sqlite3"))
 def propose_lesson(scope,symptom,remedy,evidence):
@@ -110,6 +156,10 @@ def search_published(scope,query):
     scope_check(scope)
     if not path.is_file(): return {"scope":scope,"matches":[],"reference_only":True}
     return Knowledge(Store(path)).search(scope,query)
+
+def record_outcome(scope,ident,digest,case_key,outcome):
+    if not (config_dir()/"core.sqlite3").is_file():return {"status":"unavailable","saved":False}
+    return local_knowledge().feedback(scope,ident,digest,case_key,outcome)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); s=p.add_subparsers(dest="action",required=True)

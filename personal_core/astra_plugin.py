@@ -11,7 +11,7 @@ from .share import consume_approved
 from .apps import request_launch
 from .guides import guide, GUIDE_NAMES
 from .evidence import schema as evidence_schema, assess, parse
-from .knowledge import propose_lesson, search_published
+from .knowledge import propose_lesson, search_published, record_outcome
 from .companion import music_search_link, idle_snapshot, initiative_hint, ReturnDetector
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint, find_projects, autosave_checkpoint
 from .recovery import recover_research
@@ -196,6 +196,11 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError):
             return {"status":"unavailable","matches":[]}
 
+    @tool("Record an explicitly user-confirmed outcome of applying an existing published technical lesson. Use its exact id and lesson_hash from personal_find_lessons; outcome helped, failed or not_applicable. case_key is a random 32-character lowercase hexadecimal identifier for this troubleshooting case, reused for duplicate calls in the same case; never use customer identifiers. Never infer success from a command exit code or invent an outcome. Updates local retrieval tie-breaking, not the model or the approved lesson content.")
+    async def personal_lesson_feedback(self,scope: str,lesson_id: int,lesson_hash: str,case_key: str,outcome: str):
+        try:return await asyncio.to_thread(record_outcome,scope,lesson_id,lesson_hash,case_key,outcome)
+        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","saved":False}
+
     @tool("Prepare a search link for music in the requested service (yandex, vk, spotify). Use only on user request. Returns a URL, does not open it, sign in, search the catalogue or start playback. Prefer Astra native media controls for existing sessions.")
     async def personal_music_search(self, service: str, query: str):
         try:
@@ -347,7 +352,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

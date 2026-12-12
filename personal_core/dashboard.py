@@ -262,6 +262,8 @@ def launch(db_path):
         if row:
             for field,label in (("symptom","Симптом"),("remedy","Решение"),("evidence","Доказательство")):
                 ktext.insert("end",label+":\n"+row[field]+"\n\n")
+            stats=row["outcomes"]
+            ktext.insert("end",f"Результаты по отзывам: помогло — {stats['helped']}; не помогло — {stats['failed']}; не подошло — {stats['not_applicable']}\n")
         ktext.configure(state="disabled")
     def refresh_knowledge():
         ktree.delete(*ktree.get_children()); records.clear(); display_lesson()
@@ -296,10 +298,14 @@ def launch(db_path):
         knowledge.publish(ks.get(),row["id"],row["hash"],confirmed=True); refresh_knowledge()
     def revoke_lesson():
         row=selected_lesson(); knowledge.revoke(ks.get(),row["id"]); refresh_knowledge()
+    def reset_lesson_feedback():
+        row=selected_lesson()
+        if messagebox.askyesno("Отзывы","Сбросить оценки применимости этой записи?",parent=root):
+            knowledge.clear_feedback(ks.get(),row["id"],confirmed=True); refresh_knowledge()
     kscope.bind("<<ComboboxSelected>>",lambda _e:guard(refresh_knowledge)())
     ktree.bind("<<TreeviewSelect>>",select_lesson)
     kb=ttk.Frame(kt); kb.pack(fill="x",pady=8)
-    for label,fn in (("Обновить",refresh_knowledge),("Проверено",verify_lesson),("Отклонить",reject_lesson),("Доступ Астре",publish_lesson),("Отозвать",revoke_lesson)):
+    for label,fn in (("Обновить",refresh_knowledge),("Проверено",verify_lesson),("Отклонить",reject_lesson),("Доступ Астре",publish_lesson),("Отозвать",revoke_lesson),("Сброс оценок",reset_lesson_feedback)):
         ttk.Button(kb,text=label,command=guard(fn)).pack(side="left",padx=3)
     ttk.Label(kt,text="Только обезличенные рабочие знания. Доступ к личной памяти не выдаётся.").pack(anchor="w")
     guard(refresh_knowledge)()
