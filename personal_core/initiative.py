@@ -3,6 +3,7 @@ import argparse
 import json
 from .store import Store,SCOPES,validate_scope
 from .skills import ALLOWED,specification
+from .profile import config_dir
 
 def suggestions(store,scope,days=14,minimum=3):
     validate_scope(scope)
@@ -18,6 +19,12 @@ def suggestions(store,scope,days=14,minimum=3):
              "window_days":days,"observations":found,
              "proposal":specification("routine-health",[row["tool"] for row in found]),
              "auto_execute":False,"auto_schedule":False}]
+
+def local_suggestions(scope,days=14,minimum=3):
+    validate_scope(scope)
+    path=config_dir()/"core.sqlite3"
+    if not path.is_file(): return []
+    return suggestions(Store(path),scope,days,minimum)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("--db",required=True)

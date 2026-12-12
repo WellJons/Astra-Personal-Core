@@ -54,6 +54,30 @@ class SkillsTest(unittest.TestCase):
         result=self.k.interrupt("work",r["id"],worker_stopped=True)
         self.assertEqual(result["state"],"uncertain")
         self.assertEqual([s["state"] for s in result["steps"]],["uncertain","skipped"])
+    def test_skill_runs_feed_suggestions(self):
+        p=self.approved()
+        for i in range(3):
+            run=self.k.prepare_run("work",p["id"],p["hash"])
+            self.k.execute("work",run["id"],p["hash"],confirmed=True)
+            with self.store.connect() as db:
+                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE created_at=(SELECT MAX(created_at) FROM tasks)",(f"-{i} days",))
+        result=suggestions(self.store,"work")
+        self.assertEqual(len(result),1)
+        self.assertEqual({x["tool"] for x in result[0]["observations"]},{"system.info","system.disk"})
+        self.assertTrue(all(x["n"]==3 and x["active_days"]==3 for x in result[0]["observations"]))
+        self.assertFalse(result[0]["auto_execute"])
+        with self.store.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM tasks WHERE state='succeeded'").fetchone()[0],6)
+    def test_failed_steps_are_not_suggested(self):
+        for i in range(3):
+            p=self.k.propose("work","my-health",["system.info"])
+            p=self.k.review("work",p["id"],p["hash"],True,confirmed=True)
+            run=self.k.prepare_run("work",p["id"],p["hash"])
+            with patch.dict("personal_core.skills.TOOLS",{"system.info":lambda: (_ for _ in ()).throw(RuntimeError("synthetic"))}):
+                self.k.execute("work",run["id"],p["hash"],confirmed=True)
+            with self.store.connect() as db:
+                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE tool='system.info'",(f"-{i} days",))
+        self.assertEqual(suggestions(self.store,"work"),[])
     def test_suggestions(self):
         for i in range(3):
             ident=self.store.enqueue("work","system.info")

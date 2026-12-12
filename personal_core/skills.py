@@ -105,9 +105,14 @@ class Skills:
                     db.execute("UPDATE skill_runs SET state='stopped' WHERE id=? AND state='running'",(rid,))
                     break
             try:
-                payload=canonical(TOOLS[name]()); state="succeeded"
+                output=TOOLS[name]()
+                payload=canonical(output); state="succeeded"
             except Exception as exc:
                 payload=canonical({"error_type":type(exc).__name__}); state="failed"; failed=True
+            # Minimal local audit metadata feeds the initiative engine; raw output is not copied.
+            task_id=self.store.enqueue(scope,name)
+            self.store.transition(scope,task_id,"queued","running")
+            self.store.transition(scope,task_id,"running",state,{"source":"approved_skill","skill_id":proposal["id"],"run_id":rid,"step":i})
             with self.store.connect() as db:
                 if db.execute("UPDATE skill_steps SET state=?,result=? WHERE run_id=? AND ordinal=? AND state='running'",(state,payload,rid,i)).rowcount!=1: raise RuntimeError("Outcome not recorded")
         else:

@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.29.0
+- Approved diagnostic skill runs now populate minimal local task-audit records (tool, outcome, skill/run reference; no raw output), enabling the existing initiative engine to detect repeated successful checks across multiple days.
+- New model-facing `personal_initiative_suggestions` reads that local history and returns evidence-backed routine proposals only; no automatic execution or scheduling.
+
 ## 0.28.0
 - Техническая память учитывает явно подтверждённые результаты применения решений: помогло, не помогло, не подошло. При равной релевантности успешные решения показываются выше; неудачи видны в результатах.
 - Отзывы привязаны к точной версии записи и обезличенному идентификатору случая. Панель показывает статистику и позволяет её сбросить.
