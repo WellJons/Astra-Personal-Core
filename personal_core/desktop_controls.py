@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 import unicodedata
-from .desktop_windows import _windows
+from .desktop_windows import _windows,window_inventory
 
 BASE={"read_only":True,"executes":False,"captures_screen":False,"reads_control_values":False,
       "names_are_untrusted":True,"coordinates":"physical_screen_pixels_reported_by_uia"}
@@ -25,17 +25,17 @@ try {
         @{status='stale_window';controls=@()} | ConvertTo-Json -Compress -Depth 6
         exit 0
     }
-    $walker=[System.Windows.Automation.TreeWalker]::ControlViewWalker
-    $q=[System.Collections.Generic.Queue[object]]::new()
-    $q.Enqueue(@{element=$root;depth=0;parent=''})
-    $result=[System.Collections.Generic.List[object]]::new()
-    $visited=0;$faults=0;$edges=0;$limited=$false
     $clock=[Diagnostics.Stopwatch]::StartNew()
     function Short([string]$s,[int]$n) {
         $s=$s -replace '[\x00-\x1f\x7f]',''
         if ($s.Length -gt $n) { return $s.Substring(0,$n) }; return $s
     }
-    while ($q.Count -gt 0 -and $visited -lt 240 -and $clock.ElapsedMilliseconds -lt 2200 -and $result.Count -lt 30) {
+    function Scan($walker,[string]$view,[int]$deadline) {
+    $q=[System.Collections.Generic.Queue[object]]::new()
+    $q.Enqueue(@{element=$root;depth=0;parent=''})
+    $result=[System.Collections.Generic.List[object]]::new()
+    $visited=0;$faults=0;$edges=0;$limited=$false
+    while ($q.Count -gt 0 -and $visited -lt 240 -and $clock.ElapsedMilliseconds -lt $deadline -and $result.Count -lt 30) {
         $item=$q.Dequeue();$el=$item.element;$visited++
         try {
             $cur=$el.Current
@@ -63,7 +63,7 @@ try {
             if ($item.depth -ge 10) {$limited=$true;continue}
             $child=$walker.GetFirstChild($el);$parent=$item.parent
             if ($kind -in @('Window','Pane','Group','ToolBar','Menu','MenuBar','Tab','List') -and $name) {$parent=$name}
-            while ($null -ne $child -and $edges -lt 480 -and $clock.ElapsedMilliseconds -lt 2200) {
+            while ($null -ne $child -and $edges -lt 480 -and $clock.ElapsedMilliseconds -lt $deadline) {
                 $q.Enqueue(@{element=$child;depth=($item.depth+1);parent=$parent});$edges++
                 $child=$walker.GetNextSibling($child)
             }
@@ -71,7 +71,19 @@ try {
         } catch { $faults++ }
     }
     if ($q.Count -gt 0) {$limited=$true}
-    @{status=$(if($limited -or $faults){'partial'}else{'ok'});controls=@($result.ToArray());visited=$visited;failed=$faults;limited=$limited} | ConvertTo-Json -Compress -Depth 8
+    return @{status=$(if($limited -or $faults){'partial'}else{'ok'});controls=@($result.ToArray());visited=$visited;failed=$faults;limited=$limited;view=$view}
+    }
+    $first=Scan ([System.Windows.Automation.TreeWalker]::ControlViewWalker) 'control' 1400
+    $scan=$first
+    $views=@('control')
+    if ($first.controls.Count -eq 0 -and $clock.ElapsedMilliseconds -lt 3200) {
+        $scan=Scan ([System.Windows.Automation.TreeWalker]::RawViewWalker) 'raw' 3200
+        $views+= 'raw'
+        $scan.control_view_visited=$first.visited
+        $scan.control_view_failed=$first.failed
+    }
+    $scan.views_tried=$views
+    $scan | ConvertTo-Json -Compress -Depth 8
 } catch {
     @{status='unavailable';controls=@()} | ConvertTo-Json -Compress -Depth 6
 }
@@ -112,5 +124,27 @@ def inspect_controls(hwnd,pid,query="",kind="",include_offscreen=False,*,platfor
     except (OSError,ValueError,RuntimeError,TypeError):return {"status":"unavailable","controls":[],**BASE}
     if not isinstance(result,dict) or not isinstance(result.get("controls"),list):
         return {"status":"unavailable","controls":[],**BASE}
+    if not result["controls"] and result.get("status") in ("ok","partial","provider_timeout","unavailable","helper_unavailable"):
+        result={**result,"native_fallback_recommended":True,"repeat_same_scan":False,
+                "fallback_reason":"no_matching_controls_from_plugin_provider",
+                "next_step":"Use the host's native UIA finder for this exact window once; do not repeat empty plugin scans with different filters."}
     return {**result,"controls":result["controls"][:30],"hwnd":hwnd,"pid":pid,**BASE,
             "note":"UIA provider snapshot only. Names may be sensitive or duplicated. Match name, type, parent and automation ID; use a fresh native accessibility action. No action performed; partial/timeout is not proof a control is absent."}
+
+def inspect_application(app_query,control_query="",kind="",*,platform=None,inventory=None,reader=None):
+    if not isinstance(app_query,str) or not app_query.strip():raise ValueError("Provide the requested app name")
+    if (sys.platform if platform is None else platform)!="win32":return {"status":"unsupported","controls":[],**BASE}
+    try:packet=(inventory or _windows)()
+    except (OSError,ValueError,RuntimeError,AttributeError):return {"status":"window_unavailable","controls":[],**BASE}
+    windows=window_inventory(app_query,platform="win32",reader=lambda:packet)
+    if windows["status"] not in ("ok","partial"):return {**windows,"controls":[],**BASE}
+    candidates=windows["windows"]
+    if windows["matched_count"]!=1 or windows["status"]=="partial":
+        return {"status":"choose_window" if candidates else "window_not_found","windows":candidates,
+                "inventory_status":windows["status"],"controls":[],**BASE}
+    selected=candidates[0]
+    if selected["minimized"] or selected.get("cloaked") is True or not selected["visible_flag"]:
+        return {"status":"window_not_ready","window":selected,"controls":[],
+                "next_step":"Restore the selected window using the native host action when requested, then inspect once.","native_restore_required":True,**BASE}
+    return {"window":selected,**inspect_controls(selected["hwnd"],selected["pid"],control_query,kind,
+            platform="win32",reader=reader,inventory=lambda:packet)}

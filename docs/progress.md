@@ -103,3 +103,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 1.0.2: opt-in window discovery, physical bounds and per-window DPI, targeted desktop music handoff. No new package dependencies or host permission IDs. Real mixed-DPI/native UI behavior remains to be validated; no automatic desktop clicks implemented.
 
 1.0.3: targeted bounded UI Automation read-only control inspection and clearer update status/import path. No new Python dependencies. Native UI interaction and live UIA results need desktop acceptance; no direct button invocation.
+
+1.0.4: address observed live 1.0.3 failures: IME helper filtering, bounded raw accessibility fallback, one-call app+control inspection and native Unicode/text verification guidance. Actual native input/batch availability and Electron RawView behavior are unverified. Window inventory and native restore confirmed on owner's PC; plugin control inspection previously empty.

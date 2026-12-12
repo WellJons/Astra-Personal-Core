@@ -28,6 +28,14 @@ class DesktopWindowsTest(unittest.TestCase):
         self.assertNotIn("3",[x["hwnd"] for x in r["windows"]])
         self.assertIn("5",[x["hwnd"] for x in r["windows"]])
         self.assertEqual(window_inventory(include_hidden=True,platform="win32",reader=self.packet(rows))["matched_count"],5)
+    def test_ime_windows_excluded_even_when_hidden_requested(self):
+        rows=[row(1,"Яндекс Музыка","music.exe",minimized=True),
+              row(2,"Default IME","music.exe",visible_flag=False),
+              row(3,"MSCTFIME UI","music.exe",visible_flag=False),
+              row(4,"Helper","music.exe",window_class="IME")]
+        r=window_inventory("music",include_hidden=True,platform="win32",reader=self.packet(rows))
+        self.assertEqual([x["hwnd"] for x in r["windows"]],["1"])
+        self.assertEqual(r["service_windows_excluded"],3)
     def test_page_and_partial(self):
         rows=[row(i,"App","app.exe") for i in range(25)]
         r=window_inventory("app",platform="win32",reader=self.packet(rows,partial=True))

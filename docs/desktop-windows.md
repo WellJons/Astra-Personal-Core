@@ -6,3 +6,7 @@ Desktop music handoff includes candidates by service name if enabled. Candidate 
 
 ## 1.0.3
 personal_desktop_controls uses the same window opt-in. It rechecks an exact HWND/PID, then runs a fixed Windows PowerShell UI Automation read-only helper without profiles or user-supplied code (data via stdin). Reports at most 30 interactive controls, bounded breadth/depth and a six-second process timeout. Password controls and their descendants are skipped; ValuePattern availability is reported but values are never read. Control names may still contain private data. No invocation, input or screenshot. UIA accessibility providers may be incomplete, slow or unavailable; use native host actions for actual control. Mixed-DPI and Electron UIA behavior remain desktop acceptance tasks.
+
+
+## 1.0.4
+Known IME helper classes and titles are excluded even when hidden windows are requested. ControlView inspection attempts RawView when no matching controls are found within the shared time budget; if still empty, the result explicitly recommends one native host UIA lookup, not repeated plugin calls. personal_desktop_inspect combines app search and control inspection; ambiguous/partial inventory requires selection and minimized windows return native restore guidance. Native Unicode text insertion, SetValue or supported paste and actual text verification are recommended; no plugin input injection or host permission bypass. The Windows helper still has a six-second process timeout and never reads values. Electron provider compatibility is not guaranteed.

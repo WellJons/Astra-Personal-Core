@@ -7,6 +7,8 @@ import unicodedata
 
 PAGE=20
 MAX_WINDOWS=512
+IME_TITLES={"default ime","msctfime ui"}
+IME_CLASSES={"ime","msctfime ui"}
 BASE={"read_only":True,"captures_screen":False,"captures_child_controls":False,
       "executes":False,"scope":"accessible_top_level_windows_current_desktop",
       "snapshot_only":True,"titles_are_untrusted":True}
@@ -37,6 +39,7 @@ def _windows():
     zoomed=_bind(user,"IsZoomed",[H],W.BOOL)
     foreground=_bind(user,"GetForegroundWindow",[],H)
     title_fn=_bind(user,"GetWindowTextW",[H,W.LPWSTR,ctypes.c_int],ctypes.c_int)
+    class_fn=_bind(user,"GetClassNameW",[H,W.LPWSTR,ctypes.c_int],ctypes.c_int)
     pid_fn=_bind(user,"GetWindowThreadProcessId",[H,P(W.DWORD)],W.DWORD)
     rect_fn=_bind(user,"GetWindowRect",[H,P(W.RECT)],W.BOOL)
     op=_bind(kernel,"OpenProcess",[W.DWORD,W.BOOL,W.DWORD],W.HANDLE)
@@ -72,6 +75,8 @@ def _windows():
                 # omit invisible untitled helper windows to avoid flooding the model.
                 buf=ctypes.create_unicode_buffer(513);title_fn(hwnd,buf,len(buf))
                 title=_text(buf.value,512)
+                cls=ctypes.create_unicode_buffer(257);class_fn(hwnd,cls,len(cls))
+                window_class=_text(cls.value,256)
                 is_visible=bool(visible(hwnd));minimized=bool(iconic(hwnd))
                 if not title and not is_visible and not minimized:return True
                 pid=W.DWORD()
@@ -92,7 +97,7 @@ def _windows():
                         if bounds:source="per_monitor_aware_window_rect_physical"
                 dpi_value=int(dpi(hwnd)) if dpi else 0
                 rows.append({"hwnd":str(hwnd),"pid":int(pid.value),"exe":process_name(pid.value),
-                             "title":title,"foreground":hwnd==active,"visible_flag":is_visible,
+                             "title":title,"window_class":window_class,"foreground":hwnd==active,"visible_flag":is_visible,
                              "minimized":minimized,"maximized":bool(zoomed(hwnd)),"cloaked":cloaked,
                              "bounds":bounds,"bounds_source":source,"window_dpi":dpi_value or None})
             except (OSError,ValueError,TypeError,AttributeError):
@@ -119,11 +124,16 @@ def window_inventory(query="",offset=0,include_hidden=False,*,platform=None,read
     def matches(row):
         title=_norm(row["title"]);exe=_norm(row["exe"] or "")
         return all(t in title or t in exe or (t in aliases and aliases[t] in exe) for t in terms)
-    rows=[row for row in packet["rows"] if (include_hidden or row["visible_flag"] or row["minimized"] or row["cloaked"] is True) and matches(row)]
+    def service_window(row):
+        return (_norm(row.get("window_class","")) in IME_CLASSES or
+                (_norm(row.get("title","")) in IME_TITLES and not row["foreground"] and not row["minimized"]))
+    candidates=[row for row in packet["rows"] if matches(row)]
+    suppressed=sum(service_window(row) for row in candidates)
+    rows=[row for row in candidates if not service_window(row) and (include_hidden or row["visible_flag"] or row["minimized"] or row["cloaked"] is True)]
     rows.sort(key=lambda r:(not r["foreground"],not r["visible_flag"],r["minimized"],r["cloaked"] is True))
     return {"status":"partial" if packet["partial"] or packet["limited"] else "ok",
             "windows":rows[offset:offset+PAGE],"matched_count":len(rows),
             "next_offset":offset+PAGE if len(rows)>offset+PAGE else None,
-            "enumeration_limited":packet["limited"],"failed_windows":packet["failed_windows"],
+            "enumeration_limited":packet["limited"],"failed_windows":packet["failed_windows"],"service_windows_excluded":suppressed,
             "coordinates":"physical_virtual_desktop_pixels_when_bounds_available",
             "note":"Window handles and bounds are transient. Visible flag is not proof of unobstructed visibility; minimized/cloaked windows have no usable click bounds. Native screenshots may use another coordinate space. Do not infer click coordinates or reuse stale handles; use the host's accessibility actions. No match is not proof an app is stopped.",**BASE}

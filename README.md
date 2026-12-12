@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.4
+- Filter known Windows IME helper windows, even in hidden-window listings; report window class and excluded count.
+- Single bounded UIA inspection attempts RawView after an empty ControlView; explicit native fallback on empty results. Combined app discovery and control inspection via personal_desktop_inspect.
+- Native-first text entry guidance: Unicode/paste/SetValue where available, verify actual text, prefer one supported sequence over per-character calls. No independent input injection or automatic restore.
+
 ## 1.0.3
 - Targeted, bounded read-only UI Automation inspection of one current desktop window using a fixed Windows built-in helper, compact interactive controls and pattern availability, no new dependencies.
 - Update check reports verifier availability and manual import instructions. No automatic import or arbitrary shell access.

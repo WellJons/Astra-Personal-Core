@@ -1,2 +1,2 @@
 """Astra Personal Core: local infrastructure, no local LLM."""
-__version__ = "1.0.3"
+__version__ = "1.0.4"
