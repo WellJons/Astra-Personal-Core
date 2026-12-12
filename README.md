@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.34.1
+- Research batches now keep the current query in the pending suffix when a preflight refusal (provider disabled/busy/auth/cooldown or inactive project) prevents reservation or network access. Results report whether a provider call actually occurred and how many queries were attempted.
+- Music transport commands verify live track metadata and duration against the published Windows session before dispatch; stale commands are refused and the provider refreshes its snapshot.
+
 ## 0.34.0
 - Saved research results are reusable without an active Brave provider, including blocked or completed checkpoints; owner-disabled projects remain inaccessible.
 - Added a two-query persistent research batch tool with per-query commits, partial-result return and stop-on-refusal semantics; no automatic retries or new permissions.

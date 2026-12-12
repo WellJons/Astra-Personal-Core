@@ -104,6 +104,17 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         p.try_change_playback_position_async.assert_awaited_once()
         p.try_play_async.assert_not_awaited()
 
+    async def test_stale_snapshot_is_refused_before_control(self):
+        p=player("A")
+        p.try_get_media_properties_async=AsyncMock(return_value=SimpleNamespace(
+            title="Different song",artist="Artist",album_title=""))
+        c,_=self.controller([p]);c.configure(True)
+        expected={"title":"Song","artist":"Artist","album":"","duration_seconds":0}
+        result=await c.control("A","pause",expected=expected)
+        self.assertEqual(result["status"],"stale_session")
+        self.assertFalse(result["accepted"])
+        p.try_pause_async.assert_not_awaited()
+
     async def test_empty(self):
         c,_=self.controller([]);c.configure(True)
         self.assertEqual((await c.sessions())["sessions"],[])

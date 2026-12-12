@@ -159,13 +159,20 @@ class PersonalCorePlugin(Plugin):
         published=next((s for s in self.music.snapshot.sessions if s.session_key==request.session_key),None)
         if published is None or request.action not in published.controls:
             raise MusicRefusal(MusicErrorCode.NOT_SUPPORTED,"Это действие не поддерживается системной медиасессией.")
-        if request.action in PARAMETER_OPERATIONS:
-            result=await self.media.control(app,request.action,request.value)
-        else:
-            result=await self.media.control(app,request.action)
+        expected={
+            "title":published.title,
+            "artist":published.artist,
+            "album":published.album,
+            "duration_seconds":published.duration_seconds,
+        }
+        result=await self.media.control(app,request.action,request.value,expected=expected)
         if result.get("accepted") is True:
             return
         status=result.get("status")
+        if status=="stale_session":
+            try:await self._refresh_music_snapshot()
+            except Exception:pass
+            raise MusicRefusal(MusicErrorCode.NOT_FOUND,"Композиция уже изменилась. Состояние обновлено; повтори команду.")
         if status in ("disabled","unsupported","dependency_unavailable"):
             code=MusicErrorCode.NOT_CONFIGURED
         elif status in ("no_session","ambiguous_session"):

@@ -124,10 +124,12 @@ class MediaController:
                     return {"status":"ok","sessions":rows,"truncated":len(sessions)>24,"reference_only":True}
         except ImportError:return {"status":"dependency_unavailable","sessions":[]}
         except (OSError,RuntimeError,TimeoutError,AttributeError,TypeError):return {"status":"unavailable","sessions":[]}
-    async def control(self,identifier,command,value=""):
+    async def control(self,identifier,command,value="",expected=None):
         unavailable=self.available()
         if unavailable:return {"status":unavailable,"accepted":False}
         if not isinstance(command,str) or command not in ALL_OPERATIONS or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
+            return {"status":"invalid_request","accepted":False}
+        if expected is not None and not isinstance(expected,dict):
             return {"status":"invalid_request","accepted":False}
         try:argument=control_value(command,value)
         except ValueError:return {"status":"invalid_request","accepted":False}
@@ -150,8 +152,26 @@ class MediaController:
                     if session is None:return {"status":"no_session","accepted":False}
                     if command not in supported(session):return {"status":"unsupported_command","accepted":False}
                     if not self.active(generation):return {"status":"disabled","accepted":False}
+                    timeline_cache=None
+                    if expected is not None:
+                        try:
+                            props=await session.try_get_media_properties_async()
+                            actual=(clean_text(props.title),clean_text(props.artist),clean_text(getattr(props,"album_title","")))
+                        except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
+                            return {"status":"stale_session","accepted":False}
+                        wanted=(clean_text(expected.get("title","")),clean_text(expected.get("artist","")),clean_text(expected.get("album","")))
+                        if actual!=wanted:
+                            return {"status":"stale_session","accepted":False}
+                        try:expected_duration=max(0.0,float(expected.get("duration_seconds") or 0))
+                        except (TypeError,ValueError):return {"status":"invalid_request","accepted":False}
+                        if expected_duration>0:
+                            try:timeline_cache=timeline_values(session)
+                            except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
+                                return {"status":"stale_session","accepted":False}
+                            if abs(timeline_cache[0]["duration_seconds"]-expected_duration)>2.0:
+                                return {"status":"stale_session","accepted":False}
                     if command=="seek":
-                        try:metadata,bounds=timeline_values(session)
+                        try:metadata,bounds=timeline_cache if timeline_cache is not None else timeline_values(session)
                         except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
                             return {"status":"timeline_unavailable","accepted":False}
                         if bounds is None:return {"status":"timeline_unavailable","accepted":False}

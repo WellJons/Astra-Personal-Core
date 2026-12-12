@@ -46,8 +46,8 @@ class FakeMedia:
             ],
         }
 
-    async def control(self, app_id, command, value=""):
-        self.control_calls.append((app_id, command, value))
+    async def control(self, app_id, command, value="", expected=None):
+        self.control_calls.append((app_id, command, value, expected))
         return {"status": "accepted", "accepted": True}
 
 
@@ -84,10 +84,12 @@ class MusicProviderTests(unittest.TestCase):
             session = h.music_snapshot().sessions[0]
             result = h.music_control(session.session_key, "pause")
             self.assertEqual(result.error_code, "")
-            self.assertEqual(plugin.media.control_calls, [("Spotify.exe", "pause", "")])
+            self.assertEqual(plugin.media.control_calls[0][:3], ("Spotify.exe", "pause", ""))
+            self.assertEqual(plugin.media.control_calls[0][3]["title"], "Song")
             result=h.music_control(session.session_key,"seek","60")
             self.assertEqual(result.error_code,"")
-            self.assertEqual(plugin.media.control_calls[-1],("Spotify.exe","seek","60"))
+            self.assertEqual(plugin.media.control_calls[-1][:3],("Spotify.exe","seek","60"))
+            self.assertEqual(plugin.media.control_calls[-1][3]["duration_seconds"],180)
             result=h.music_control(session.session_key,"like")
             self.assertEqual(result.error_code,"not_supported")
             self.assertEqual(len(plugin.media.control_calls),2)

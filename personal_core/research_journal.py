@@ -87,11 +87,11 @@ async def journal_search(provider,alias,revision,query):
         if cached["status"]!="not_cached":return cached
         # No reservation or charge when the owner has not configured the provider.
         status=provider.status()
-        if not status["configured"]:return {"status":"provider_not_configured","saved":False}
-        if status["in_flight"]:return {"status":"provider_busy","saved":False}
-        if status.get("auth_refused"):return {"status":"provider_auth_refused","saved":False}
+        if not status["configured"]:return {"status":"provider_not_configured","saved":False,"network_called":False}
+        if status["in_flight"]:return {"status":"provider_busy","saved":False,"network_called":False}
+        if status.get("auth_refused"):return {"status":"provider_auth_refused","saved":False,"network_called":False}
         if status.get("cooldown_seconds",0)>0:
-            return {"status":"provider_cooldown","saved":False,"retry_after_secs":status["cooldown_seconds"]}
+            return {"status":"provider_cooldown","saved":False,"network_called":False,"retry_after_secs":status["cooldown_seconds"]}
         r=await asyncio.to_thread(j.reserve,alias,revision,query)
         if r["status"]!="reserved":return r
         ident=r["request_id"]
@@ -111,6 +111,7 @@ async def journal_search(provider,alias,revision,query):
                 results=[]
             saved=await asyncio.to_thread(j.finish,alias,ident,state,results)
             saved["provider_invoked"]=True
+            saved["network_called"]=True
             if state in ("quota","rate_limited"):
                 saved["retry_after_secs"]=max(0,int(provider.status().get("cooldown_seconds",0)))
             return saved
@@ -121,7 +122,10 @@ async def journal_search(provider,alias,revision,query):
             except (OSError,sqlite3.Error,ValueError):pass
             raise
         except Exception:
-            return await asyncio.to_thread(j.finish,alias,ident,"uncertain",[])
+            saved=await asyncio.to_thread(j.finish,alias,ident,"uncertain",[])
+            saved["provider_invoked"]=True
+            saved["network_called"]=True
+            return saved
     except (OSError,sqlite3.Error,ValueError,TypeError):
         return {"status":"unavailable","saved":False}
 
@@ -139,13 +143,28 @@ async def journal_batch(provider,alias,revision,queries_json):
     except (TypeError,ValueError):
         return {"status":"invalid_request","results":[],"pending":[],"auto_retry":False}
     results=[]
+    network_called=False
+    queries_attempted=0
+    cached_queries=0
     for index,query in enumerate(queries):
         result=await journal_search(provider,alias,revision,query)
         results.append({"query":query,**result})
+        invoked=result.get("provider_invoked") is True or result.get("network_called") is True
+        network_called=network_called or invoked
+        queries_attempted+=1 if invoked else 0
         record=result.get("record") or {}
+        if result.get("status")=="existing":
+            cached_queries+=1
         if result.get("status") not in ("saved","existing") or record.get("state")!="complete":
-            return {"status":"stopped","results":results,"pending":queries[index+1:],
+            # A preflight refusal did not reserve or invoke this query: keep it in
+            # the pending suffix. Existing pending/uncertain rows must never replay.
+            current_unstarted=not invoked and not record
+            pending=queries[index:] if current_unstarted else queries[index+1:]
+            return {"status":"stopped","results":results,"pending":pending,
                     "stop_reason":record.get("state") or result.get("status"),
-                    "retry_after_secs":result.get("retry_after_secs",0),"auto_retry":False}
+                    "retry_after_secs":result.get("retry_after_secs",0),"auto_retry":False,
+                    "network_called":network_called,"queries_attempted":queries_attempted,
+                    "cached_queries":cached_queries}
     return {"status":"complete","results":results,"pending":[],"auto_retry":False,
-            "reference_only":True}
+            "reference_only":True,"network_called":network_called,
+            "queries_attempted":queries_attempted,"cached_queries":cached_queries}

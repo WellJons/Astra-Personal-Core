@@ -70,6 +70,23 @@ class BatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.j.page(self.alias)["records"],[])
         self.provider.search.assert_not_awaited()
 
+    async def test_preflight_refusal_keeps_current_query_pending(self):
+        refusals=[
+            {"configured":False,"in_flight":False,"cooldown_seconds":0},
+            {"configured":True,"in_flight":True,"cooldown_seconds":0},
+            {"configured":True,"in_flight":False,"auth_refused":True,"cooldown_seconds":0},
+            {"configured":True,"in_flight":False,"cooldown_seconds":60},
+        ]
+        for status in refusals:
+            self.provider.status.return_value=status
+            r=await journal_batch(self.provider,self.alias,1,'["one","two"]')
+            self.assertEqual(r["status"],"stopped")
+            self.assertEqual(r["pending"],["one","two"])
+            self.assertFalse(r["network_called"])
+            self.assertEqual(r["queries_attempted"],0)
+            self.assertEqual(self.j.page(self.alias)["records"],[])
+        self.provider.search.assert_not_awaited()
+
     async def test_invalid_batch_and_pending_never_replay(self):
         for value in ('["one","one"]','["one","two","three"]','{}','[1]'):
             self.assertEqual((await journal_batch(self.provider,self.alias,1,value))["status"],"invalid_request")

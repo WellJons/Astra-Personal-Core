@@ -11,7 +11,7 @@ When Media fallback is enabled, the provider polls the current Windows media ses
 - the app identity and a safe, stable session key;
 - only the transport controls Windows reports as available: play, pause, next and previous.
 
-Astra can route those controls to the exact app session that was published. Ambiguous duplicate app IDs are omitted rather than risking control of the wrong player.
+Astra can route those controls to the exact app session that was published. Ambiguous duplicate app IDs are omitted rather than risking control of the wrong player. Before a provider command is dispatched, the plugin rechecks the live title, artist, album and available duration against the published snapshot. If the track has changed, it refuses the stale command and refreshes the snapshot rather than seeking or toggling the new track.
 
 ## Boundaries
 
