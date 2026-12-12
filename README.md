@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.54.0
+- Targeted media snapshots for the current, preferred or exact known player; avoid unrelated metadata lookups and reject ambiguous targets.
+- Saving the current track reads only the current media session.
+- Direct native return greetings respect explicitly selected rest/gaming activity; reminder speech and saved-command routes remain unchanged.
+
 ## 0.53.0
 - Saved research source review: exact URL grouping, keyword filter, query provenance, pagination and remaining journal capacity.
 - Explicit bounded retry of a prior quota/rate-limit/auth refusal after provider recovery, with previous refusal audit. No automatic replay of pending, uncertain or completed requests.

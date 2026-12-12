@@ -3,6 +3,7 @@
 Not a model turn, chat message, or access to conversation content.
 """
 import asyncio
+from .activity import read_activity
 from astra_plugin_sdk.proto import plugin_pb2
 
 MESSAGES={
@@ -10,8 +11,9 @@ MESSAGES={
     "en":("Welcome back! Glad to see you again.","Hi! I'm here.","Oh, you're back!","Glad you're here again.")
 }
 class VoiceCompanion:
-    def __init__(self,plugin):
+    def __init__(self,plugin,activity_reader=read_activity):
         self.plugin=plugin
+        self.activity_reader=activity_reader
         self.enabled=False
         self.reminder_enabled=False
         self.active_kind=None
@@ -42,6 +44,13 @@ class VoiceCompanion:
 
     async def greet(self):
         if not self._allowed("greeting") or self.pending:return "disabled_or_busy"
+        generation=self.generation
+        try:activity=await asyncio.to_thread(self.activity_reader)
+        except (OSError,ValueError,RuntimeError):activity={}
+        if generation!=self.generation or not self._allowed("greeting") or self.pending:return "disabled_or_busy"
+        if isinstance(activity,dict) and activity.get("status")=="active" and activity.get("mode") in ("rest","gaming"):
+            self.last_outcome="quiet_activity"
+            return self.last_outcome
         text=MESSAGES[self.language][self.index%len(MESSAGES[self.language])]
         self.index+=1
         return await self._speak("greeting",text)
@@ -78,7 +87,7 @@ class VoiceCompanion:
             self.active_kind=None
 
     def status(self):
-        return {"enabled":self.enabled,"reminder_enabled":self.reminder_enabled,"active_kind":self.active_kind,"speaking":self.pending,"last_outcome":self.last_outcome,"native_voice":True,"starts_chat":False,"auto_retry":False}
+        return {"enabled":self.enabled,"reminder_enabled":self.reminder_enabled,"active_kind":self.active_kind,"speaking":self.pending,"last_outcome":self.last_outcome,"native_voice":True,"direct_greeting_respects_rest_and_gaming":True,"starts_chat":False,"auto_retry":False}
 
     async def close(self):
         self.closed=True

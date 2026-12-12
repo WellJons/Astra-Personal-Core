@@ -22,3 +22,7 @@ The existing model tool accepts an optional string value: seek uses seconds from
 
 ## 0.48.0
 The model-facing fallback additionally accepts seek_relative with signed seconds, using the live Windows timeline within the same locked control call. Requires the existing seek capability; rejects out-of-range requests without dispatch. Native provider continues to expose absolute seek, not an unsupported new provider enum.
+
+
+## 0.54.0
+The session tool accepts an optional target: current, preferred or exact known app ID. Targeted requests read metadata only for that session. Missing or ambiguous targets return explicit status; no substitute player. Saving the current song uses a targeted snapshot. No account or direct catalogue access.

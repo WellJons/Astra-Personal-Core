@@ -31,10 +31,11 @@ class LibraryWireTest(unittest.TestCase):
             plugin=PersonalCorePlugin()
             with patch("personal_core.astra_plugin.local_library",return_value=lib),Harness(plugin).with_config({"music_library_enabled":True}) as h:
                 plugin.media.enabled=True
-                with patch.object(plugin.media,"sessions",new=AsyncMock(return_value={"status":"ok","sessions":[{"current_app":True,"title":"Track","artist":"Artist"}]})):
+                with patch.object(plugin.media,"sessions",new=AsyncMock(return_value={"status":"ok","sessions":[{"current_app":True,"title":"Track","artist":"Artist"}]})) as sessions:
                     saved=h.call_tool("personal_music_save_current",playlist="Focus").json
                     self.assertTrue(saved["saved"])
                     self.assertEqual(saved["title"],"Track")
+                    sessions.assert_awaited_once_with("current")
                 with patch.object(plugin.media,"sessions",new=AsyncMock(return_value={"status":"ok","sessions":[{"current_app":True,"title":"Track","ambiguous_app_id":True}]})):
                     self.assertFalse(h.call_tool("personal_music_save_current").json["saved"])
                 self.assertEqual(len(lib.find()["tracks"]),1)

@@ -35,6 +35,22 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         result=await c.control("B","pause")
         self.assertTrue(result["accepted"]);self.assertFalse(result["playback_verified"])
         a.try_pause_async.assert_not_called();b.try_pause_async.assert_awaited_once()
+    async def test_targeted_snapshot(self):
+        a,b=player("A"),player("B")
+        c,_=self.controller([a,b]);c.configure(True,"B")
+        r=await c.sessions("preferred")
+        self.assertEqual([x["app_id"] for x in r["sessions"]],["B"])
+        a.try_get_media_properties_async.assert_not_awaited()
+        b.try_get_media_properties_async.assert_awaited_once()
+        r=await c.sessions("current")
+        self.assertEqual([x["app_id"] for x in r["sessions"]],["A"])
+        self.assertEqual((await c.sessions("missing"))["status"],"no_session")
+        c.configure(True)
+        self.assertEqual((await c.sessions("preferred"))["status"],"preferred_not_configured")
+        duplicate,_=self.controller([player("A"),player("A")]);duplicate.configure(True)
+        self.assertEqual((await duplicate.sessions("current"))["status"],"ambiguous_session")
+        self.assertEqual((await duplicate.sessions("A"))["status"],"ambiguous_session")
+
     async def test_ambiguity_and_unsupported(self):
         c,_=self.controller([player("A"),player("A")]);c.configure(True)
         self.assertEqual((await c.control("A","pause"))["status"],"ambiguous_session")

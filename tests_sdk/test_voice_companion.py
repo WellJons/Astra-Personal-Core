@@ -17,6 +17,21 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
         host.speak.assert_awaited_once()
         self.assertFalse(v.status()["starts_chat"])
         await v.close()
+    async def test_quiet_activity_only_suppresses_direct_greeting(self):
+        host=Mock(speak=AsyncMock(return_value=SimpleNamespace(outcome=plugin_pb2.PLUGIN_SPEECH_OUTCOME_SPOKEN)))
+        activity=Mock(return_value={"status":"active","mode":"rest"})
+        v=VoiceCompanion(Mock(host=host),activity_reader=activity)
+        await v.configure({"return_enabled":True,"return_voice":True,"reminders_enabled":True,"reminder_voice":True})
+        self.assertEqual(await v.greet(),"quiet_activity")
+        activity.return_value={"status":"active","mode":"gaming"}
+        self.assertEqual(await v.greet(),"quiet_activity")
+        host.speak.assert_not_awaited()
+        self.assertEqual(await v.remind("Проверить архив"),"spoken")
+        activity.return_value={"status":"inactive","mode":None}
+        self.assertEqual(await v.greet(),"spoken")
+        self.assertEqual(host.speak.await_count,2)
+        await v.close()
+
     async def test_stopped_no_retry(self):
         host=Mock(speak=AsyncMock(return_value=SimpleNamespace(outcome=plugin_pb2.PLUGIN_SPEECH_OUTCOME_STOPPED)))
         v=VoiceCompanion(Mock(host=host))

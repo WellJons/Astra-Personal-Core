@@ -84,9 +84,13 @@ class MediaController:
         return None
     def active(self,generation):
         return self.enabled and generation==self.generation
-    async def sessions(self):
+    async def sessions(self,target=""):
         unavailable=self.available()
         if unavailable:return {"status":unavailable,"sessions":[]}
+        if not isinstance(target,str) or len(target)>512 or any(ord(c)<32 or ord(c)==127 for c in target):return {"status":"invalid_request","sessions":[]}
+        if target=="preferred":
+            if not self.preferred_app:return {"status":"preferred_not_configured","sessions":[]}
+            target=self.preferred_app
         generation=self.generation
         try:
             async with self.lock:
@@ -95,8 +99,17 @@ class MediaController:
                     m=await self.get_manager()
                     sessions=list(m.get_sessions() or [])
                     current=m.get_current_session()
+                    if target=="current":
+                        selected=[current] if current is not None else []
+                    elif target:
+                        selected=[s for s in sessions if app_id(s)==target]
+                    else:
+                        selected=sessions[:24]
+                    if target and not selected:return {"status":"no_session","sessions":[]}
+                    if target and (len(selected)>1 or sum(app_id(s)==app_id(selected[0]) for s in sessions)>1):
+                        return {"status":"ambiguous_session","sessions":[]}
                     rows=[]
-                    for s in sessions[:24]:
+                    for s in selected:
                         if not self.active(generation):return {"status":"disabled","sessions":[]}
                         ident=app_id(s)
                         if not isinstance(ident,str) or not ident or len(ident)>512 or any(ord(c)<32 for c in ident): continue
@@ -122,7 +135,7 @@ class MediaController:
                         row["repeat"]={"NONE":"off","TRACK":"track","LIST":"context"}.get(getattr(repeat,"name",None))
                         rows.append(row)
                     if not self.active(generation):return {"status":"disabled","sessions":[]}
-                    return {"status":"ok","sessions":rows,"truncated":len(sessions)>24,"reference_only":True}
+                    return {"status":"ok","sessions":rows,"truncated":not target and len(sessions)>24,"reference_only":True}
         except ImportError:return {"status":"dependency_unavailable","sessions":[]}
         except (OSError,RuntimeError,TimeoutError,AttributeError,TypeError):return {"status":"unavailable","sessions":[]}
     async def control(self,identifier,command,value="",expected=None):

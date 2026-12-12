@@ -25,3 +25,5 @@ For each case use PASS / FAIL / BLOCKED / NOT RUN with observed evidence. Test a
 A16: save explicitly reported source/local/republish checks in a disposable diagnostic case, restart, recover the case and inspect next check. Confirm a second case remains isolated, revision conflicts are refused and old evidence is labeled historical.
 
 A17: review saved research sources with duplicate URLs, verify provenance and no new provider call; after a real resolved refusal and explicit authorization verify a bounded retry and prior refusal audit. Never deliberately exhaust paid quota for a test.
+
+A18: open two media players, inspect only the intended session, save the current song, and confirm missing/ambiguous targets are not silently replaced. Enable direct return greetings and use an explicit rest/gaming mode; verify greeting suppression and continued reminder delivery. Saved-command listeners are not changed.

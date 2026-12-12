@@ -7,3 +7,7 @@ The official permission docs describe Speak and client restrictions: https://git
 ## 0.37.0
 
 The optional reminder_voice setting permits direct native speech when reminders_enabled is also on, even without a saved command. A saved listener always takes precedence for that event. Greetings and direct reminders share one plugin-local speech slot; busy reminders remain pending without starting speech. A refused, stopped or uncertain speech attempt is not replayed. Disabling an unrelated route does not interrupt the active route. The direct greeting uses four short warm phrases rather than closing every greeting with a question. No arbitrary speech tool, model turn, or new permission ID. Host speech permission and limits still apply. Actual installed voice behavior requires desktop acceptance.
+
+
+## 0.54.0
+Direct return greetings honor an explicitly active rest or gaming mode and skip that greeting rather than delaying or replaying it. Expired modes do not suppress greetings. Saved-command listeners retain precedence and are unchanged, as are reminders and normal host conversation. No new permission or system notification changes.
