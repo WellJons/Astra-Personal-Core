@@ -1,4 +1,4 @@
-"""Fixed read-only SSH runbooks. Operator CLI only; never called by model tools."""
+"""Fixed read-only SSH runbooks. Model tools compose previews; execution stays with the authorized native connector or operator CLI."""
 import argparse
 import json
 import re
@@ -31,7 +31,7 @@ def steps(name):
     return RUNBOOKS[name]
 
 def plan(name):
-    return {"runbook":name,"steps":[{"name":s.name,"command":s.command} for s in steps(name)],"read_only":True,"execution":"operator CLI only"}
+    return {"runbook":name,"steps":[{"name":s.name,"command":s.command} for s in steps(name)],"read_only":True,"execution":"preview only; no commands run"}
 
 def remote_command(name):
     # Fixed command constants only; no host/user-controlled interpolation.
