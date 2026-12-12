@@ -35,6 +35,24 @@ class ProviderTest(unittest.IsolatedAsyncioTestCase):
         p.configure({"brave_search_enabled":True,"brave_api_key":"test-key"})
         self.assertEqual((await p.search(request())).error_code,"unavailable")
         call.assert_called_once()
+    async def test_shared_cooldown(self):
+        now=[100.0]
+        call=Mock(side_effect=urllib.error.HTTPError("https://example.org",429,"private",{"Retry-After":"120"},None))
+        p=SearchProvider(call,clock=lambda:now[0])
+        p.configure({"brave_search_enabled":True,"brave_api_key":"test-key"})
+        self.assertEqual((await p.search(request())).error_code,"rate_limited")
+        self.assertEqual((await p.search(request(query="another"))).retry_after_secs,120)
+        call.assert_called_once()
+        now[0]+=121;call.side_effect=None;call.return_value=payload()
+        self.assertEqual(len(await p.search(request())),1)
+        self.assertEqual(call.call_count,2)
+    async def test_auth_blocks_further_calls(self):
+        call=Mock(side_effect=urllib.error.HTTPError("https://example.org",401,"private",{},None))
+        p=SearchProvider(call)
+        p.configure({"brave_search_enabled":True,"brave_api_key":"test-key"})
+        await p.search(request())
+        self.assertEqual((await p.search(request())).error_code,"auth")
+        call.assert_called_once()
     def test_params(self):
         self.assertEqual(parameters(request())["freshness"],"pw")
         self.assertEqual(parameters(request())["country"],"DE")

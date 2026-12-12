@@ -2,6 +2,8 @@
 import asyncio
 import json
 import re
+import time
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -71,8 +73,12 @@ def http_failure(error):
     return refuse(WebSearchErrorCode.UNAVAILABLE,"Brave HTTP request failed")
 
 class SearchProvider:
-    def __init__(self,call=call_api):
+    def __init__(self,call=call_api,clock=time.monotonic):
         self.call=call
+        self.clock=clock
+        self.cooldown_until=0.0
+        self.cooldown_code=None
+        self.auth_refused=False
         self.key=""
         self.enabled=False
         self.generation=0
@@ -83,13 +89,22 @@ class SearchProvider:
         key=config.get("brave_api_key","") if enabled else ""
         key=key.strip() if isinstance(key,str) else ""
         if len(key)>512 or any(ord(c)<33 or ord(c)>126 for c in key):key=""
-        if (enabled,key)!=(self.enabled,self.key):self.generation+=1
+        if (enabled,key)!=(self.enabled,self.key):
+            self.generation+=1
+            self.cooldown_until=0.0
+            self.cooldown_code=None
+            self.auth_refused=False
         self.enabled=enabled;self.key=key
     def status(self):
-        return {"provider":"brave","enabled":self.enabled,"configured":self.enabled and bool(self.key),"in_flight":self.pending is not None and not self.pending.done(),"auto_retry":False}
+        return {"provider":"brave","enabled":self.enabled,"configured":self.enabled and bool(self.key),"in_flight":self.pending is not None and not self.pending.done(),"auto_retry":False,"cooldown_seconds":max(0,math.ceil(self.cooldown_until-self.clock())),"auth_refused":self.auth_refused}
     async def search(self,request):
         if self.closed or not self.enabled or not self.key:
             return refuse(WebSearchErrorCode.NOT_CONFIGURED,"Enable Brave and enter your API key in plugin settings")
+        if self.auth_refused:
+            return refuse(WebSearchErrorCode.AUTH,"Brave credentials were refused; update provider settings")
+        remaining=max(0,math.ceil(self.cooldown_until-self.clock()))
+        if remaining and self.cooldown_code:
+            return refuse(self.cooldown_code,"Brave cooldown is active",remaining)
         if self.pending is not None and not self.pending.done():
             return refuse(WebSearchErrorCode.UNAVAILABLE,"Previous search is still finishing")
         generation=self.generation
@@ -105,7 +120,13 @@ class SearchProvider:
             return safe_hits(body,request.count)
         except urllib.error.HTTPError as error:
             if generation!=self.generation or self.closed:return refuse(WebSearchErrorCode.NOT_CONFIGURED,"Provider settings changed")
-            return http_failure(error)
+            answer=http_failure(error)
+            if answer.error_code==WebSearchErrorCode.AUTH:self.auth_refused=True
+            elif answer.error_code in (WebSearchErrorCode.QUOTA,WebSearchErrorCode.RATE_LIMITED):
+                self.cooldown_code=answer.error_code
+                wait=answer.retry_after_secs or (900 if answer.error_code==WebSearchErrorCode.QUOTA else 10)
+                self.cooldown_until=self.clock()+wait
+            return answer
         except (OSError,ValueError,TypeError,AttributeError,RuntimeError):
             return refuse(WebSearchErrorCode.UNAVAILABLE,"Brave search timed out or returned an invalid response")
     async def close(self):

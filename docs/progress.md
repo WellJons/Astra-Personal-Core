@@ -16,7 +16,7 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 | Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 |
 | Updates | 75 | 75 | 75 | 75 | 75 |
 | Desktop integration validation | 20 | 20 | 20 | 20 | 20 |
-| Overall (rounded) | 64 | 66 | 67 | 68 | 69 |
+| Overall (rounded) | 64 | 66 | 67 | 68 | 70 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
 
