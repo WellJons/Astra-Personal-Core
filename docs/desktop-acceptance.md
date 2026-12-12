@@ -23,3 +23,5 @@ Run after installing the verified release in the real Astra desktop host. Use a 
 For each case use PASS / FAIL / BLOCKED / NOT RUN with observed evidence. Test actual tool selection and permission count where observable. A release passing CI is not evidence that these desktop scenarios passed. Do not modify real projects or approvals just to run acceptance.
 
 A16: save explicitly reported source/local/republish checks in a disposable diagnostic case, restart, recover the case and inspect next check. Confirm a second case remains isolated, revision conflicts are refused and old evidence is labeled historical.
+
+A17: review saved research sources with duplicate URLs, verify provenance and no new provider call; after a real resolved refusal and explicit authorization verify a bounded retry and prior refusal audit. Never deliberately exhaust paid quota for a test.

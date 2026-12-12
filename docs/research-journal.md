@@ -15,3 +15,7 @@ The existing search tool checks the local journal before provider availability, 
 
 ## 0.42.0
 Recovery includes up to three completed records along with the index; other records can be read by exact normalized query through personal_research_lookup, even when the provider is unavailable. personal_research_reactivate uses the saved revision and explicit user request to resume a paused/interrupted plan without rewriting existing findings or sources. A quota/error blocker must be resolved first; completed research remains closed. This changes only the checkpoint, not previous query states. Failed/pending/uncertain queries are not retried. No host deadline extension or automatic new search.
+
+
+## 0.53.0
+personal_research_sources reviews saved search snippets across the selected enabled project, groups exact duplicate URLs, includes query provenance and reports remaining slots. No page fetch or evidence verification. personal_research_retry allows at most two explicitly authorized retries of the same saved quota/rate-limit/auth refusal, only with an active current revision and ready provider. Previous refusal metadata is retained and visible in lookup; no new unique-query slot consumed. Pending, uncertain, unavailable, not-configured and complete states cannot be retried. Removal of a project deletes refusal audit. The provider may charge for each attempt; no automatic retry or change to host limits.

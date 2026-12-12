@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from personal_core.checkpoints import Checkpoints
 from personal_core.store import Store
-from personal_core.research_journal import ResearchJournal, journal_search, journal_batch
+from personal_core.research_journal import ResearchJournal, journal_search, journal_batch, retry_refused_query
 
 
 class BatchTest(unittest.IsolatedAsyncioTestCase):
@@ -97,3 +97,29 @@ class BatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["stop_reason"],"pending")
         self.assertEqual(r["pending"],["two"])
         self.provider.search.assert_not_awaited()
+
+    async def test_explicit_refusal_retry_and_audit(self):
+        self.provider.search.return_value=SimpleNamespace(error_code="rate_limited")
+        await journal_search(self.provider,self.alias,1,"docs")
+        self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"docs"))["status"],"explicit_request_required")
+        self.provider.status.return_value={"configured":True,"in_flight":False,"cooldown_seconds":60}
+        self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"docs",True))["status"],"provider_cooldown")
+        self.assertEqual(self.provider.search.await_count,1)
+        self.provider.status.return_value={"configured":True,"in_flight":False,"cooldown_seconds":0}
+        self.provider.search.return_value=[SimpleNamespace(title="Docs",url="https://example.org",snippet="Saved")]
+        result=await retry_refused_query(self.provider,self.alias,1,"docs",True)
+        self.assertEqual(result["record"]["state"],"complete")
+        self.assertEqual(result["retry_number"],1)
+        self.assertEqual(self.j.lookup(self.alias,"docs")["prior_refusals"][0]["state"],"rate_limited")
+        self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"docs",True))["status"],"retry_not_allowed")
+        self.assertEqual(self.provider.search.await_count,2)
+
+    async def test_retry_limit_and_pending(self):
+        self.provider.search.return_value=SimpleNamespace(error_code="quota")
+        await journal_search(self.provider,self.alias,1,"docs")
+        for _ in range(2):
+            self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"docs",True))["record"]["state"],"quota")
+        self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"docs",True))["status"],"retry_limit")
+        self.j.reserve(self.alias,1,"pending")
+        self.assertEqual((await retry_refused_query(self.provider,self.alias,1,"pending",True))["status"],"retry_not_allowed")
+        self.assertEqual(self.provider.search.await_count,3)

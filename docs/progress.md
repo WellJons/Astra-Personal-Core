@@ -89,3 +89,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.51.0 candidate: named project timeline recovery with revision consistency, optional explicitly scoped published technical history, topic search over enabled saved checkpoints, 15 desktop acceptance scenarios. Implementation estimate ~89.5%; desktop acceptance remains 20% until observed on the owner's PC.
 
 0.52.0 candidate: structured project-scoped diagnostic memory, explicit partial observation updates, per-stage timestamps, case revision conflicts and cleanup. Estimated implementation readiness ~90%; desktop acceptance remains 20%. No background measurement or automatic continuation.
+
+0.53.0 candidate: grouped research source review, filtered reuse and explicit bounded refusal recovery with audit. Estimated implementation readiness ~90.5%; desktop acceptance remains 20%. No native host search limit change or live paid API validation.

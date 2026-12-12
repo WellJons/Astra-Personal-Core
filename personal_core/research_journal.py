@@ -10,6 +10,8 @@ from .research import validate_alias,MARKER,validate,source_url
 
 MAX_QUERIES=30
 PAGE=3
+RETRYABLE_REFUSALS=("quota","rate_limited","auth")
+MAX_REFUSAL_RETRIES=2
 def query_text(query):
     q=text_check(query,300)
     if any(ord(c)<32 or ord(c)==127 for c in q):raise ValueError("Invalid query")
@@ -22,7 +24,7 @@ def decode(row):
 
 class ResearchJournal:
     def __init__(self,checkpoints):self.cp=checkpoints
-    def reserve(self,alias,revision,query,*,read_only=False):
+    def reserve(self,alias,revision,query,*,read_only=False,retry_refused=False):
         validate_alias(alias)
         if type(revision) is not int or not 1<=revision<=2**63-1:raise ValueError("Save the research plan first")
         q=query_text(query);key=query_key(q)
@@ -39,9 +41,21 @@ class ResearchJournal:
                 progress=validate(progress)
             except (ValueError,TypeError,AttributeError):return {"status":"not_research_project"}
             old=db.execute("SELECT * FROM research_queries WHERE alias=? AND query_key=?",(alias,key)).fetchone()
-            if old:return {"status":"existing","record":decode(old),"network_called":False,"reference_only":True}
+            if old and not retry_refused:return {"status":"existing","record":decode(old),"network_called":False,"reference_only":True}
+            if retry_refused and (not old or old["state"] not in RETRYABLE_REFUSALS):
+                return {"status":"retry_not_allowed","record":decode(old) if old else None,"network_called":False}
             if row["state"]!="active" or progress["stop_reason"]!="in_progress":
                 return {"status":"research_not_active","network_called":False}
+            if retry_refused:
+                count=db.execute("SELECT COUNT(*) FROM research_refusals WHERE alias=? AND query_key=?",(alias,key)).fetchone()[0]
+                if count>=MAX_REFUSAL_RETRIES:return {"status":"retry_limit","network_called":False}
+                if read_only:return {"status":"retry_ready","network_called":False,"previous_state":old["state"],"retry_number":count+1}
+                ident=uuid.uuid4().hex
+                db.execute("INSERT INTO research_refusals(alias,query_key,attempt,state,revision,original_created_at) VALUES(?,?,?,?,?,?)",
+                           (alias,key,count+1,old["state"],old["revision"],old["created_at"]))
+                db.execute("""UPDATE research_queries SET request_id=?,state='pending',results_json='[]',
+                    revision=?,created_at=CURRENT_TIMESTAMP WHERE alias=? AND query_key=?""",(ident,revision,alias,key))
+                return {"status":"reserved","request_id":ident,"query":q,"retry_number":count+1}
             if read_only:return {"status":"not_cached","network_called":False}
             if db.execute("SELECT COUNT(*) FROM research_queries WHERE alias=?",(alias,)).fetchone()[0]>=MAX_QUERIES:
                 return {"status":"journal_full"}
@@ -69,7 +83,8 @@ class ResearchJournal:
                 return {"status":"unavailable","network_called":False}
             row=db.execute("SELECT * FROM research_queries WHERE alias=? AND query_key=?",(alias,key)).fetchone()
             if row is None:return {"status":"not_found","network_called":False}
-            return {"status":"ok","record":decode(row),"reference_only":True,"network_called":False}
+            history=[dict(r) for r in db.execute("SELECT attempt,state,revision,original_created_at,retried_at FROM research_refusals WHERE alias=? AND query_key=? ORDER BY attempt",(alias,key))]
+            return {"status":"ok","record":decode(row),"prior_refusals":history,"reference_only":True,"network_called":False}
 
     def page(self,alias,offset=0):
         validate_alias(alias)
@@ -95,13 +110,13 @@ def journal_lookup(alias,query):
         return ResearchJournal(local_checkpoints()).lookup(alias,query)
     except (ValueError,OSError,sqlite3.Error):return {"status":"unavailable","network_called":False}
 
-async def journal_search(provider,alias,revision,query):
+async def journal_search(provider,alias,revision,query,*,retry_refused=False):
     try:
         if not checkpoint_db().is_file():return {"status":"unavailable","saved":False}
         j=await asyncio.to_thread(lambda:ResearchJournal(local_checkpoints()))
         # Read saved results first, including during provider outages or paused research.
-        cached=await asyncio.to_thread(lambda:j.reserve(alias,revision,query,read_only=True))
-        if cached["status"]!="not_cached":return cached
+        cached=await asyncio.to_thread(lambda:j.reserve(alias,revision,query,read_only=True,retry_refused=retry_refused))
+        if cached["status"] not in ("not_cached","retry_ready"):return cached
         # No reservation or charge when the owner has not configured the provider.
         status=provider.status()
         if not status["configured"]:return {"status":"provider_not_configured","saved":False,"network_called":False}
@@ -109,7 +124,7 @@ async def journal_search(provider,alias,revision,query):
         if status.get("auth_refused"):return {"status":"provider_auth_refused","saved":False,"network_called":False}
         if status.get("cooldown_seconds",0)>0:
             return {"status":"provider_cooldown","saved":False,"network_called":False,"retry_after_secs":status["cooldown_seconds"]}
-        r=await asyncio.to_thread(j.reserve,alias,revision,query)
+        r=await asyncio.to_thread(j.reserve,alias,revision,query,retry_refused=retry_refused)
         if r["status"]!="reserved":return r
         ident=r["request_id"]
         try:
@@ -129,6 +144,7 @@ async def journal_search(provider,alias,revision,query):
             saved=await asyncio.to_thread(j.finish,alias,ident,state,results)
             saved["provider_invoked"]=True
             saved["network_called"]=True
+            if retry_refused:saved["retry_number"]=r["retry_number"]
             if state in ("quota","rate_limited"):
                 saved["retry_after_secs"]=max(0,int(provider.status().get("cooldown_seconds",0)))
             return saved
@@ -145,6 +161,12 @@ async def journal_search(provider,alias,revision,query):
             return saved
     except (OSError,sqlite3.Error,ValueError,TypeError):
         return {"status":"unavailable","saved":False}
+
+
+async def retry_refused_query(provider,alias,revision,query,confirmed=False):
+    if confirmed is not True:
+        return {"status":"explicit_request_required","saved":False,"network_called":False}
+    return await journal_search(provider,alias,revision,query,retry_refused=True)
 
 
 async def journal_batch(provider,alias,revision,queries_json):

@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.53.0
+- Saved research source review: exact URL grouping, keyword filter, query provenance, pagination and remaining journal capacity.
+- Explicit bounded retry of a prior quota/rate-limit/auth refusal after provider recovery, with previous refusal audit. No automatic replay of pending, uncertain or completed requests.
+
 ## 0.52.0
 - Structured diagnostic cases attached to enabled projects, with explicit stage observations, per-stage report timestamps, independent revisions, and recovery of the next diagnostic check.
 - Case isolation, explicit removal, project revocation and cleanup; project recovery lists saved diagnostic cases without reading unrelated observations.

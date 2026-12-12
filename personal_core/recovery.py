@@ -40,10 +40,10 @@ def recovery_packet(cp,alias):
     return {"status":"ok","alias":alias,"revision":row["revision"],"state":row["state"],"progress":progress,
             "saved_at_utc":row["created_at"],"query_counts":dict(counts),"queries":queries,
             "saved_results":saved_results,"more_completed_results":len(completed)>len(saved_results),
-            "journal_tool":"personal_research_journal","lookup_tool":"personal_research_lookup","reference_only":True,"network_called":False,"auto_retry":False,
+            "journal_tool":"personal_research_journal","lookup_tool":"personal_research_lookup","source_review_tool":"personal_research_sources","reference_only":True,"network_called":False,"auto_retry":False,
             "resume_plan":{"next_action":next_action,"completed_queries":completed,"uncertain_queries":uncertain,
                            "refused_queries":refused,"new_search_requires_active_checkpoint":row["state"]!="active",
-                           "batch_tool":"personal_research_batch",
+                           "batch_tool":"personal_research_batch","refusal_retry_tool":"personal_research_retry",
                            "reactivate_tool":"personal_research_reactivate" if reason in ("timeout","user_pause","quota","error") else None},
             "note":"Reuse included saved results first; retrieve additional relevant records by exact query or page before searching again. Pending or uncertain requests may have been billed or still be running. Do not retry automatically. Search snippets are not verified findings."}
 

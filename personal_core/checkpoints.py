@@ -46,6 +46,11 @@ class Checkpoints:
                 revision INTEGER NOT NULL, checkpoint_revision INTEGER NOT NULL,
                 observations_json TEXT NOT NULL, updated_at TEXT NOT NULL,
                 PRIMARY KEY(alias,case_id));
+            CREATE TABLE IF NOT EXISTS research_refusals(
+                alias TEXT NOT NULL, query_key TEXT NOT NULL, attempt INTEGER NOT NULL,
+                state TEXT NOT NULL, revision INTEGER NOT NULL, original_created_at TEXT NOT NULL,
+                retried_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(alias,query_key,attempt));
             CREATE TABLE IF NOT EXISTS research_queries(
                 alias TEXT NOT NULL, query_key TEXT NOT NULL, request_id TEXT NOT NULL,
                 query TEXT NOT NULL, state TEXT NOT NULL, results_json TEXT NOT NULL DEFAULT '[]',
@@ -143,6 +148,7 @@ class Checkpoints:
         with self.store.connect() as db:
             db.execute("DELETE FROM checkpoint_autosave WHERE alias=?",(alias,))
             db.execute("DELETE FROM diagnostic_cases WHERE alias=?",(alias,))
+            db.execute("DELETE FROM research_refusals WHERE alias=?",(alias,))
             db.execute("DELETE FROM research_queries WHERE alias=?",(alias,))
             db.execute("DELETE FROM continuation_feedback WHERE alias=?",(alias,))
             db.execute("DELETE FROM checkpoint_history WHERE alias=?",(alias,))
