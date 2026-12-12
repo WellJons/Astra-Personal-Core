@@ -33,6 +33,11 @@ def steps(name):
 def plan(name):
     return {"runbook":name,"steps":[{"name":s.name,"command":s.command} for s in steps(name)],"read_only":True,"execution":"operator CLI only"}
 
+def remote_command(name):
+    # Fixed command constants only; no host/user-controlled interpolation.
+    script=remote_command(name)
+    return script
+
 def invocation(name,alias):
     if not isinstance(alias,str) or not ALIAS.fullmatch(alias):
         raise ValueError("Use a trusted SSH config alias")
