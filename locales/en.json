@@ -15,7 +15,7 @@
   "config.update_notifications.description": "Check GitHub at startup and every six hours while a saved update command listens. Off by default. Does not install packages.",
   "trigger.reminder.title": "Personal Core reminder",
   "config.reminders_enabled.title": "Enable local reminders",
-  "config.reminders_enabled.description": "Checks saved one-time reminders and fires your configured Astra command. Requires an on_reminder_due listener. Off by default; does not send chat messages or execute commands.",
+  "config.reminders_enabled.description": "Checks one-time and recurring reminders. Requires a saved on_reminder_due command or direct voice notifications. Off by default.",
   "config.media_fallback.title": "Enable Windows media fallback",
   "config.media_fallback.description": "Allow explicit requests to read active media sessions and control a selected player. Use Astra native controls first. Off by default.",
   "config.brave_search_enabled.title": "Enable Brave Search provider",
@@ -34,5 +34,7 @@
   "config.work_continuation.description": "Complete several safe steps in the same response, or save a checkpoint first. Does not change Astra's host time limit.",
   "config.continuation_days.title": "Unfinished project lookback",
   "config.continuation_days.description": "How far back to show saved unfinished projects: 14, 30, 90 or 180 days.",
-  "music.windows_media.name": "Windows media sessions"
+  "music.windows_media.name": "Windows media sessions",
+  "config.reminder_voice.title": "Speak reminders in Astra voice",
+  "config.reminder_voice.description": "Requires local reminders and speech consent. A saved on_reminder_due listener takes precedence. Off by default."
 }

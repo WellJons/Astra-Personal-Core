@@ -40,7 +40,7 @@ class PersonalCorePlugin(Plugin):
         self.voice_companion=VoiceCompanion(self)
         self.return_monitor=ReturnMonitor(self, idle_snapshot,voice=self.voice_companion)
         self.update_monitor=UpdateMonitor(self,check_update)
-        self.reminder_monitor=ReminderMonitor(self,local_reminders)
+        self.reminder_monitor=ReminderMonitor(self,local_reminders,voice=self.voice_companion)
         self.media=MediaController()
         self.music_refresh_interval=10
         self._music_refresh_task=None
@@ -67,7 +67,7 @@ class PersonalCorePlugin(Plugin):
         await self.voice_companion.configure(config)
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
-        self.reminder_monitor.configure(isinstance(config,dict) and config.get('reminders_enabled') is True)
+        self.reminder_monitor.configure(cfg.get('reminders_enabled') is True,voice_enabled=self.voice_companion.reminder_enabled)
         if self._music_refresh_task is not None:
             await self._refresh_music_snapshot()
         self.native_profile=None
@@ -219,9 +219,9 @@ class PersonalCorePlugin(Plugin):
             await asyncio.gather(self._music_refresh_task,return_exceptions=True)
             self._music_refresh_task=None
         await self.return_monitor.close()
+        await self.reminder_monitor.close()
         await self.voice_companion.close()
         await self.update_monitor.close()
-        await self.reminder_monitor.close()
         await self.search_provider.close()
 
     @action("Personal Core: diagnostic preview", fields=[
@@ -516,23 +516,25 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(local_feedback,scope,suggestion_id,decision)
         except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","saved":False}
 
-    @tool("Create a one-time local reminder only when the user explicitly asks to be reminded. due_at must be an ISO-8601 date/time with an explicit UTC offset. The reminder is stored locally; delivery requires the owner-enabled reminders setting and a saved native command listening to on_reminder_due. No chat message, command execution or recurring schedule is created.")
+    @tool("Create a one-time local reminder only when the user explicitly asks to be reminded. due_at must be an ISO-8601 date/time with an explicit UTC offset. The reminder is stored locally; delivery requires owner-enabled reminders and either a saved native on_reminder_due command or direct voice notifications. No chat message, command execution or recurring schedule is created.")
     async def personal_reminder_add(self,scope: str,title: str,due_at: str):
         try:
             result=await asyncio.to_thread(lambda:local_reminders().add(scope,title,due_at))
             result["notification_ready"]=self.reminder_monitor.eligible()
             result["setup_required"]=not self.reminder_monitor.eligible()
+            result["delivery_route"]=self.reminder_monitor.status()["delivery_route"]
             return result
         except (ValueError,OSError,sqlite3.Error):
             return {"status":"invalid_or_unavailable","saved":False}
 
-    @tool("Create a repeating local reminder only when explicitly requested. recurrence must be daily or weekly. due_at is the first occurrence in ISO-8601 with explicit UTC offset. Daily/weekly recurrence keeps that fixed offset (no automatic daylight-saving adjustment); clarify only if the requested time zone or repeat frequency is ambiguous. Requires owner-enabled local reminders and a saved native on_reminder_due listener. Missed old occurrences are skipped, uncertain delivery is not retried. No chat, command execution or background model calls.")
+    @tool("Create a repeating local reminder only when explicitly requested. recurrence must be daily or weekly. due_at is the first occurrence in ISO-8601 with explicit UTC offset. Daily/weekly recurrence keeps that fixed offset (no automatic daylight-saving adjustment); clarify only if the requested time zone or repeat frequency is ambiguous. Requires owner-enabled local reminders and a saved native on_reminder_due listener or direct voice notifications. Missed old occurrences are skipped, uncertain delivery is not retried. No chat, command execution or background model calls.")
     async def personal_reminder_repeat(self,scope: str,title: str,due_at: str,recurrence: str):
         if recurrence not in ("daily","weekly"):return {"status":"invalid_or_unavailable","saved":False}
         try:
             result=await asyncio.to_thread(lambda:local_reminders().add(scope,title,due_at,recurrence=recurrence))
             result["notification_ready"]=self.reminder_monitor.eligible()
             result["setup_required"]=not self.reminder_monitor.eligible()
+            result["delivery_route"]=self.reminder_monitor.status()["delivery_route"]
             return result
         except (ValueError,OSError,sqlite3.Error):
             return {"status":"invalid_or_unavailable","saved":False}

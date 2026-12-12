@@ -33,3 +33,7 @@ This is a reminder/notification building block, not a general autonomous task ru
 ## Recurring reminders
 
 personal_reminder_repeat(scope,title,due_at,recurrence) accepts daily or weekly. A recurrence preserves the explicit offset supplied in the first occurrence, not a geographical time zone or daylight-saving changes. The same reminder ID identifies the entire series; cancel it with the existing cancel tool. A notification already in flight may still arrive, but no later occurrences will be scheduled. Each completed or uncertain delivery advances atomically to the next future occurrence; the prior occurrence is never retried. Series more than 24 hours overdue skip directly to the next future occurrence, rather than generating a backlog. The list includes next due time, last outcome, last due time and skipped count. Older databases migrate additively. The original trigger fields and permission are unchanged. No general task execution, monthly schedules or live desktop acceptance is claimed.
+
+## Native voice (0.37.0)
+
+Enable Local reminders and Speak reminders in Astra voice for direct native speech without creating an editor command. If a saved listener exists it takes precedence. The returned delivery_route describes the active configured path, not proof of actual notification delivery. Direct speech uses the saved title only, not a model turn; failed or interrupted delivery is uncertain and not replayed. The existing speak permission is reused; review the setting explicitly.

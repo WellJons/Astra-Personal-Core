@@ -6,13 +6,15 @@ import asyncio
 from astra_plugin_sdk.proto import plugin_pb2
 
 MESSAGES={
-    "ru":("С возвращением! Продолжим то, на чём остановились, или просто поболтаем?","Рада, что ты вернулся! Чем займёмся?"),
-    "en":("Welcome back! Shall we pick up where we left off, or just chat?","Glad you're back! What shall we do?")
+    "ru":("С возвращением! Рада снова тебя видеть.","Привет! Я рядом.","О, ты вернулся!","Рада, что ты снова здесь."),
+    "en":("Welcome back! Glad to see you again.","Hi! I'm here.","Oh, you're back!","Glad you're here again.")
 }
 class VoiceCompanion:
     def __init__(self,plugin):
         self.plugin=plugin
         self.enabled=False
+        self.reminder_enabled=False
+        self.active_kind=None
         self.language="ru"
         self.closed=False
         self.pending=False
@@ -21,13 +23,17 @@ class VoiceCompanion:
         self.generation=0
 
     async def configure(self,config):
-        enabled=isinstance(config,dict) and config.get("return_enabled") is True and config.get("return_voice") is True
-        if enabled!=self.enabled:self.generation+=1
-        self.enabled=enabled
-        if isinstance(config,dict) and config.get("language") in MESSAGES:self.language=config["language"]
-        if not enabled:
-            self.last_outcome="disabled"
+        cfg=config if isinstance(config,dict) else {}
+        self.enabled=cfg.get("return_enabled") is True and cfg.get("return_voice") is True
+        self.reminder_enabled=cfg.get("reminders_enabled") is True and cfg.get("reminder_voice") is True
+        self.language=cfg.get("language") if cfg.get("language") in MESSAGES else "ru"
+        if self.active_kind and not self._allowed(self.active_kind):
+            self.generation+=1
             await self.stop()
+        if not (self.enabled or self.reminder_enabled):self.last_outcome="disabled"
+
+    def _allowed(self,kind):
+        return not self.closed and (self.enabled if kind=="greeting" else self.reminder_enabled)
 
     async def stop(self):
         if self.pending and self.plugin.host is not None:
@@ -35,13 +41,25 @@ class VoiceCompanion:
             except Exception: pass
 
     async def greet(self):
-        if self.closed or not self.enabled or self.pending:return "disabled_or_busy"
+        if not self._allowed("greeting") or self.pending:return "disabled_or_busy"
+        text=MESSAGES[self.language][self.index%len(MESSAGES[self.language])]
+        self.index+=1
+        return await self._speak("greeting",text)
+
+    async def remind(self,title):
+        if not isinstance(title,str) or not title.strip() or len(title)>160 or any(ord(c)<32 or ord(c)==127 for c in title):
+            return "invalid_title"
+        prefix="Напоминание: " if self.language=="ru" else "Reminder: "
+        return await self._speak("reminder",prefix+title.strip())
+
+    async def _speak(self,kind,text):
+        if not self._allowed(kind):return "disabled_or_busy"
+        if self.pending:return "busy"
         host=self.plugin.host
         if host is None or not callable(getattr(host,"speak",None)):return "speech_unavailable"
         generation=self.generation
-        text=MESSAGES[self.language][self.index%len(MESSAGES[self.language])]
-        self.index+=1
         self.pending=True
+        self.active_kind=kind
         try:
             answer=await host.speak(text)
             if generation!=self.generation:return "settings_changed"
@@ -55,13 +73,16 @@ class VoiceCompanion:
         except Exception:
             self.last_outcome="speech_unavailable"
             return self.last_outcome
-        finally:self.pending=False
+        finally:
+            self.pending=False
+            self.active_kind=None
 
     def status(self):
-        return {"enabled":self.enabled,"speaking":self.pending,"last_outcome":self.last_outcome,"native_voice":True,"starts_chat":False,"auto_retry":False}
+        return {"enabled":self.enabled,"reminder_enabled":self.reminder_enabled,"active_kind":self.active_kind,"speaking":self.pending,"last_outcome":self.last_outcome,"native_voice":True,"starts_chat":False,"auto_retry":False}
 
     async def close(self):
         self.closed=True
         self.enabled=False
+        self.reminder_enabled=False
         self.generation+=1
         await self.stop()

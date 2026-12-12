@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.36.0"
+version = "0.37.0"
 description = "Personalized native conversation preferences, project continuity, local diagnostics, reminders and Windows media sessions"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -21,7 +21,7 @@ music_provider = true
 [permissions]
 fire_trigger = { reason = "Run owner-configured return, update and reminder automations only when explicitly enabled" }
 
-speak = { reason = "Optional return greetings in Astra voice without a saved command; off by default" }
+speak = { reason = "Optional native voice greetings and reminder notifications without a saved command; off by default" }
 
 [config]
 schema = """
@@ -114,6 +114,12 @@ schema = """
       "default": false,
       "title": "$config.reminders_enabled.title",
       "description": "$config.reminders_enabled.description"
+    },
+    "reminder_voice": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.reminder_voice.title",
+      "description": "$config.reminder_voice.description"
     },
     "media_fallback": {
       "type": "boolean",

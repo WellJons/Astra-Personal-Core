@@ -1,12 +1,14 @@
-"""Opt-in reminder delivery through saved native Astra commands only."""
+"""Opt-in reminder delivery through saved commands or native voice."""
 import asyncio
 from datetime import datetime, timezone
 
 
 class ReminderMonitor:
-    def __init__(self, host, store_factory, interval=10):
+    def __init__(self, host, store_factory, interval=10, *, voice=None):
         self.host = host
         self.store_factory = store_factory
+        self.voice = voice
+        self.voice_enabled = False
         self.interval = interval
         self.enabled = False
         self.listening = False
@@ -17,12 +19,14 @@ class ReminderMonitor:
         self.last_outcome = "disabled"
 
     def eligible(self):
-        return self.enabled and self.listening and not self.closed
+        return self.enabled and (self.listening or self.voice_enabled) and not self.closed
 
-    def configure(self, enabled):
+    def configure(self, enabled, *, voice_enabled=False):
         enabled = enabled is True
-        if enabled != self.enabled:
+        voice_enabled = voice_enabled is True and self.voice is not None
+        if (enabled,voice_enabled) != (self.enabled,self.voice_enabled):
             self.enabled = enabled
+            self.voice_enabled = voice_enabled
             self.reset()
         self.reconcile()
 
@@ -71,6 +75,9 @@ class ReminderMonitor:
         if self.host.host is None:
             self.last_outcome = "host_unavailable"
             return False
+        if not self.listening and self.voice_enabled and self.voice.pending:
+            self.last_outcome = "voice_busy"
+            return False
         store = await asyncio.to_thread(self.store_factory)
         if not self.recovered:
             await asyncio.to_thread(store.recover_inflight, now)
@@ -91,8 +98,20 @@ class ReminderMonitor:
             "due_at": item["due_at_display"],
             "due_at_utc": item["due_at_utc"],
         }
+        direct_voice=not self.listening and self.voice_enabled
         try:
-            await self.host.fire_trigger("on_reminder_due", payload)
+            if direct_voice:
+                outcome=await self.voice.remind(item["title"])
+                if outcome in ("busy","disabled_or_busy"):
+                    await asyncio.to_thread(store.release,item["id"])
+                    self.last_outcome="voice_busy_or_disabled"
+                    return False
+                if outcome!="spoken":
+                    await asyncio.to_thread(store.finish,item["id"],"uncertain",current,expected_due=item["due_at_utc"])
+                    self.last_outcome="voice_"+outcome
+                    return False
+            else:
+                await self.host.fire_trigger("on_reminder_due", payload)
         except asyncio.CancelledError:
             await asyncio.to_thread(store.finish, item["id"], "uncertain", current, expected_due=item["due_at_utc"])
             raise
@@ -101,7 +120,7 @@ class ReminderMonitor:
             self.last_outcome = "trigger_failed_no_retry"
             return False
         await asyncio.to_thread(store.finish, item["id"], "fired", current, expected_due=item["due_at_utc"])
-        self.last_outcome = "trigger_sent"
+        self.last_outcome = "spoken" if direct_voice else "trigger_sent"
         return True
 
     async def loop(self, generation):
@@ -118,6 +137,8 @@ class ReminderMonitor:
         return {
             "enabled": self.enabled,
             "listener": self.listening,
+            "direct_voice_enabled": self.voice_enabled,
+            "delivery_route": "saved_command" if self.enabled and self.listening else "native_voice" if self.enabled and self.voice_enabled else "none",
             "monitoring": self.eligible() and self.task is not None and not self.task.done(),
             "last_outcome": self.last_outcome,
             "interval_seconds": self.interval,

@@ -97,4 +97,34 @@ class ReminderMonitorTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["id"],item["id"])
         self.assertEqual(row["last_outcome"],"fired")
 
+    async def test_direct_voice_and_saved_command_priority(self):
+        voice=Mock(pending=False,remind=AsyncMock(return_value="spoken"))
+        self.monitor.voice=voice
+        self.monitor.enabled=True
+        self.monitor.voice_enabled=True
+        t=self.now+timedelta(minutes=1)
+        self.assertTrue(await self.monitor.tick(0,now=t))
+        self.assertEqual(self.monitor.last_outcome,"spoken")
+        voice.remind.assert_awaited_once_with("Check camera archive")
+        self.host.fire_trigger.assert_not_awaited()
+        self.store.add("work","Another",(t+timedelta(minutes=1)).isoformat(),now=t)
+        self.monitor.listening=True
+        self.assertTrue(await self.monitor.tick(0,now=t+timedelta(minutes=2)))
+        self.host.fire_trigger.assert_awaited_once()
+        voice.remind.assert_awaited_once()
+
+    async def test_busy_voice_preserves_pending_and_refusal_no_retry(self):
+        voice=Mock(pending=True,remind=AsyncMock(return_value="not_spoken"))
+        self.monitor.voice=voice
+        self.monitor.enabled=True;self.monitor.voice_enabled=True
+        t=self.now+timedelta(minutes=1)
+        self.assertFalse(await self.monitor.tick(0,now=t))
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"pending")
+        voice.remind.assert_not_awaited()
+        voice.pending=False
+        self.assertFalse(await self.monitor.tick(0,now=t))
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"uncertain")
+        self.assertFalse(await self.monitor.tick(0,now=t))
+        voice.remind.assert_awaited_once()
+
 if __name__=="__main__":unittest.main()

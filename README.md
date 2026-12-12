@@ -2,6 +2,9 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.37.0
+- Optional direct native voice for reminders, with saved-command precedence and shared greeting/reminder speech slot. Shorter greetings without forced closing questions. Preserves Windows SQLite migration-test fix.
+
 ## 0.36.0
 - Persistent daily and weekly reminders with fixed-offset scheduling, automatic advancement, stale-occurrence skipping, series cancellation and backwards-compatible SQLite migration. Reuses the existing opt-in native reminder trigger; no new permissions.
 
