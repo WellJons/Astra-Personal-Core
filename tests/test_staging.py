@@ -1,10 +1,23 @@
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from scripts.stage_plugin import stage,ROOT
 
 class StageTest(unittest.TestCase):
+    def test_stage_rejects_mismatched_version_before_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"source"
+            (root/"personal_core").mkdir(parents=True)
+            (root/"plugin.toml").write_text((ROOT/"plugin.toml").read_text(encoding="utf-8"),encoding="utf-8")
+            (root/"personal_core"/"__init__.py").write_text('__version__ = "0.0.0"\n',encoding="utf-8")
+            dest=Path(tmp)/"stage"
+            with patch("scripts.stage_plugin.ROOT",root):
+                with self.assertRaisesRegex(ValueError,"versions differ"):
+                    stage(dest)
+            self.assertFalse(dest.exists())
+
     def test_stage(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest=Path(tmp)/"stage"

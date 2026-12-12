@@ -1,5 +1,6 @@
 """Stage only tracked runtime source for the official Astra packer (src/ layout)."""
 import argparse
+import ast
 import shutil
 import tomllib
 from pathlib import Path
@@ -11,6 +12,9 @@ def stage(destination):
     if dest.exists(): raise FileExistsError("Use a new staging directory")
     manifest=(ROOT/"plugin.toml").read_text(encoding="utf-8")
     parsed=tomllib.loads(manifest)
+    module=ast.parse((ROOT/"personal_core"/"__init__.py").read_text(encoding="utf-8"))
+    versions=[ast.literal_eval(node.value) for node in module.body if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="__version__" for t in node.targets)]
+    if versions!=[parsed["plugin"]["version"]]:raise ValueError("Runtime and manifest versions differ")
     if parsed["entry"]["args"]!=["-m","personal_core.astra_plugin"]:
         raise ValueError("Unexpected entry")
     manifest=manifest.replace('"personal_core.astra_plugin"','"src.personal_core.astra_plugin"',1)
