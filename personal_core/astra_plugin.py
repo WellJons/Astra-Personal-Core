@@ -627,7 +627,7 @@ class PersonalCorePlugin(Plugin):
     @tool("Read a compact local overview of saved state. purpose=continue retrieves only unfinished project/research candidates and activity, skipping reminders and routine queries; purpose=attention prioritizes reminders and relevant routines; purpose=overview returns the full brief. Use continue only when the active task is unclear; named projects use personal_resume_target. A recommended item is advisory, never an action. Do not call for casual chat or after a completed task. Read-only: no network, automatic resume, command execution, notification or scheduling.")
     async def personal_proactive_brief(self,purpose: str="overview"):
         try:
-            result=await asyncio.to_thread(local_proactive_brief,self.continuation_days,purpose)
+            result=dict(await asyncio.to_thread(local_proactive_brief,self.continuation_days,purpose))
             if purpose!="continue":result["reminder_delivery"]=self.reminder_monitor.status()
             return result
         except (ValueError,OSError,sqlite3.Error,RuntimeError):
