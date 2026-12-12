@@ -22,7 +22,7 @@ def decode(row):
 
 class ResearchJournal:
     def __init__(self,checkpoints):self.cp=checkpoints
-    def reserve(self,alias,revision,query):
+    def reserve(self,alias,revision,query,*,read_only=False):
         validate_alias(alias)
         if type(revision) is not int or not 1<=revision<=2**63-1:raise ValueError("Save the research plan first")
         q=query_text(query);key=query_key(q)
@@ -38,10 +38,11 @@ class ResearchJournal:
                 if progress.pop("kind",None)!=MARKER:raise ValueError()
                 progress=validate(progress)
             except (ValueError,TypeError,AttributeError):return {"status":"not_research_project"}
-            if row["state"]!="active" or progress["stop_reason"]!="in_progress":
-                return {"status":"research_not_active"}
             old=db.execute("SELECT * FROM research_queries WHERE alias=? AND query_key=?",(alias,key)).fetchone()
             if old:return {"status":"existing","record":decode(old),"network_called":False,"reference_only":True}
+            if row["state"]!="active" or progress["stop_reason"]!="in_progress":
+                return {"status":"research_not_active","network_called":False}
+            if read_only:return {"status":"not_cached","network_called":False}
             if db.execute("SELECT COUNT(*) FROM research_queries WHERE alias=?",(alias,)).fetchone()[0]>=MAX_QUERIES:
                 return {"status":"journal_full"}
             ident=uuid.uuid4().hex
@@ -81,6 +82,9 @@ async def journal_search(provider,alias,revision,query):
     try:
         if not checkpoint_db().is_file():return {"status":"unavailable","saved":False}
         j=await asyncio.to_thread(lambda:ResearchJournal(local_checkpoints()))
+        # Read saved results first, including during provider outages or paused research.
+        cached=await asyncio.to_thread(lambda:j.reserve(alias,revision,query,read_only=True))
+        if cached["status"]!="not_cached":return cached
         # No reservation or charge when the owner has not configured the provider.
         status=provider.status()
         if not status["configured"]:return {"status":"provider_not_configured","saved":False}
@@ -105,7 +109,11 @@ async def journal_search(provider,alias,revision,query):
                 state=str(getattr(code,"value",code))
                 if state not in ("quota","rate_limited","auth","not_configured","unavailable"):state="unavailable"
                 results=[]
-            return await asyncio.to_thread(j.finish,alias,ident,state,results)
+            saved=await asyncio.to_thread(j.finish,alias,ident,state,results)
+            saved["provider_invoked"]=True
+            if state in ("quota","rate_limited"):
+                saved["retry_after_secs"]=max(0,int(provider.status().get("cooldown_seconds",0)))
+            return saved
         except asyncio.CancelledError:
             # The reserved row persists even if cancellation interrupts cleanup.
             # Do not repeat a possibly billable search.
@@ -116,3 +124,28 @@ async def journal_search(provider,alias,revision,query):
             return await asyncio.to_thread(j.finish,alias,ident,"uncertain",[])
     except (OSError,sqlite3.Error,ValueError,TypeError):
         return {"status":"unavailable","saved":False}
+
+
+async def journal_batch(provider,alias,revision,queries_json):
+    """Run at most two explicitly authorized distinct queries; persist each before the next."""
+    try:
+        if not isinstance(queries_json,str) or len(queries_json)>2000:raise ValueError()
+        queries=json.loads(queries_json)
+        if not isinstance(queries,list) or not 1<=len(queries)<=2:raise ValueError()
+        queries=[query_text(q) for q in queries]
+        if len(set(queries))!=len(queries):raise ValueError()
+        validate_alias(alias)
+        if type(revision) is not int or not 1<=revision<=2**63-1:raise ValueError()
+    except (TypeError,ValueError):
+        return {"status":"invalid_request","results":[],"pending":[],"auto_retry":False}
+    results=[]
+    for index,query in enumerate(queries):
+        result=await journal_search(provider,alias,revision,query)
+        results.append({"query":query,**result})
+        record=result.get("record") or {}
+        if result.get("status") not in ("saved","existing") or record.get("state")!="complete":
+            return {"status":"stopped","results":results,"pending":queries[index+1:],
+                    "stop_reason":record.get("state") or result.get("status"),
+                    "retry_after_secs":result.get("retry_after_secs",0),"auto_retry":False}
+    return {"status":"complete","results":results,"pending":[],"auto_retry":False,
+            "reference_only":True}

@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.34.0
+- Saved research results are reusable without an active Brave provider, including blocked or completed checkpoints; owner-disabled projects remain inaccessible.
+- Added a two-query persistent research batch tool with per-query commits, partial-result return and stop-on-refusal semantics; no automatic retries or new permissions.
+- Recovery returns a structured resume plan, query status groups and current provider readiness.
+
 ## 0.33.0
 - Added native seek, shuffle and repeat support through Windows media sessions and the native Astra music provider, with capability/seek-range checks and stale snapshot protection. Existing basic transport remains available.
 - Synchronized the installation preflight with the music capability and reject runtime/manifest mismatches before staging.

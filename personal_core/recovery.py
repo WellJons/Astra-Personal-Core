@@ -22,9 +22,24 @@ def recovery_packet(cp,alias):
         counts=Counter(r["state"] for r in rows)
         # A pending record could still be running in another process; never replay it.
         queries=[dict(r) for r in rows]
+    completed=[q["query"] for q in queries if q["state"]=="complete"]
+    uncertain=[q["query"] for q in queries if q["state"] in ("pending","uncertain","unavailable")]
+    refused=[q["query"] for q in queries if q["state"] in ("quota","rate_limited","auth","not_configured")]
+    reason=progress["stop_reason"]
+    next_action={
+        "in_progress":"read_saved_results_then_continue",
+        "timeout":"read_saved_results_then_explicitly_resume",
+        "quota":"read_saved_results_and_check_provider",
+        "error":"read_saved_results_and_diagnose_error",
+        "user_pause":"wait_for_explicit_resume",
+        "complete":"deliver_saved_findings",
+    }[reason]
     return {"status":"ok","alias":alias,"revision":row["revision"],"state":row["state"],"progress":progress,
             "saved_at_utc":row["created_at"],"query_counts":dict(counts),"queries":queries,
             "journal_tool":"personal_research_journal","reference_only":True,"network_called":False,"auto_retry":False,
+            "resume_plan":{"next_action":next_action,"completed_queries":completed,"uncertain_queries":uncertain,
+                           "refused_queries":refused,"new_search_requires_active_checkpoint":row["state"]!="active",
+                           "batch_tool":"personal_research_batch"},
             "note":"Read saved result pages before searching again. Pending or uncertain requests may have been billed or still be running. Do not retry automatically. Search snippets are not verified findings."}
 
 def recover_research(alias):

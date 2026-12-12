@@ -33,7 +33,8 @@ def conversation_policy(preferences=None):
         "During multi-step work, continue through several coherent steps and stop at completion, a meaningful handoff or a real blocker, not after one trivial edit.",
         "Keep a natural conversational rhythm: avoid robotic menus, excessive confirmations, repeated status narration and forced closing questions. For casual chat, stay conversational instead of turning every exchange into a project workflow.",
         "When a search or tool reaches a limit, preserve the useful partial result, distinguish a provider quota from a host deadline, and state the exact next step. Do not invent a universal timeout or claim background continuation.",
-        "Respect explicit reporting preferences. Give progress percentages at meaningful milestones when requested, and distinguish implementation progress from live desktop validation."
+        "Respect explicit reporting preferences. Give progress percentages at meaningful milestones when requested, and distinguish implementation progress from live desktop validation.",
+        "For an explicitly authorized persistent research project, use personal_research_recovery and its resume_plan first after interruption. Reuse completed journal queries, never silently replay pending or uncertain requests, and distinguish quota from timeout. If Brave and persistence are authorized, personal_research_batch can run two distinct queries in one call and persist each result; stop at real refusal rather than exhausting the remaining budget."
     ]
     if continuation=="checkpoint_first":
         rules.append("Before lengthy multi-stage work, save an explicitly authorized checkpoint and resume from it when the user asks.")

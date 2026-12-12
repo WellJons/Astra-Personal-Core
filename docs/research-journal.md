@@ -7,3 +7,7 @@ The journal is bounded to 30 unique queries per project. Duplicate queries retur
 Both the native hook and explicit journal tool share the same provider instance and in-process cooldown. A rate-limit or quota refusal stops further calls for the supplied interval (default 10 seconds or 15 minutes respectively); auth refusal stops calls until configuration changes. This does not bypass provider or host limits. No background retries.
 
 Version 0.24.0 also checks known provider cooldown/auth refusal before reserving a new journal entry, so those checks do not use up the 30-query journal capacity.
+
+## 0.34.0
+
+The existing search tool checks the local journal before provider availability, and existing records can be read from enabled paused, blocked or completed research at the current revision. New queries still require an active checkpoint. The new personal_research_batch accepts queries_json as a JSON array of one or two distinct queries, with the same explicit Brave and persistence authorization as the single-query tool. Each result is persisted before the next query; stop on any refusal, pending, uncertain or incomplete result. The response includes completed records and any unattempted suffix. No automatic retries, extra network permissions, or host deadline changes. The recovery packet groups completed, uncertain and refused queries and gives a next action plus current provider status. Failed saved queries are not silently reissued.

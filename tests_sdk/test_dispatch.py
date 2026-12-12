@@ -8,7 +8,7 @@ from personal_core import __version__
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value=DEFAULTS|{"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_reminder_add","personal_reminder_list","personal_reminder_cancel"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_reminder_add","personal_reminder_list","personal_reminder_cancel"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -68,6 +68,9 @@ class DispatchTest(unittest.TestCase):
                 self.assertFalse(r["saved"])
                 save.assert_called_once_with("demo",1,"active","Test","Review","")
             self.assertIn("conversation",p.json)
+            with patch("personal_core.astra_plugin.journal_batch",return_value={"status":"complete","results":[]}) as batch:
+                self.assertEqual(h.call_tool("personal_research_batch",alias="research-demo",expected_revision=1,queries_json='["one","two"]').json["status"],"complete")
+                self.assertEqual(batch.await_args.args[1:],("research-demo",1,'["one","two"]'))
             plan=h.call_tool("personal_research_plan",goal="Compare documentation").json
             self.assertFalse(plan["executes"])
             with patch("personal_core.astra_plugin.save_research",return_value={"status":"saved","saved":True}) as save:
