@@ -1,4 +1,4 @@
-# Desktop acceptance — 0.51.0
+# Desktop acceptance — 1.0.0
 
 Run after installing the verified release in the real Astra desktop host. Use a disposable project and a trusted test player/app, not production credentials or services. Record the observed result, host build, plugin version, and any redacted error; do not mark a scenario passed from a unit test alone.
 
@@ -31,3 +31,5 @@ A18: open two media players, inspect only the intended session, save the current
 A19: request a specific title and artist in a supported signed-in service, then a saved track by ID. Verify host opens/searches the intended service, selects the matching track and checks reported playback or visible player. Test unavailable native browser control, ambiguous results and wrong-track metadata; do not report success from a URL alone. No purchase or sign-in required for testing.
 
 A20: with Astra and other writers closed, create and verify a local state backup, import a newer verified bundle through native UI and confirm existing preferences, project revisions, journal, cases, saved music and app aliases remain intact. Record missing stores separately. Test rollback only on a disposable copy, not the owner's only data.
+
+A20 additional check: verify format 2 backup includes the handoff store if present and that copied one-time authorizations cannot be consumed. Legacy format 1 backups remain readable; they did not include that store. Do not restore expired or previously consumed authorization records or pending launch/dispatch state blindly.

@@ -4,7 +4,7 @@ Personal Core uses Astra's native model and official SDK. The repository publish
 
 1. Before replacing an installed plugin, close Astra and other Personal Core writers. Use the current source checkout and the verified backup procedure in [maintenance](maintenance.md); keep the previous verified bundle too. Native host settings are separate.
 2. Check the SHA256SUMS.txt published with the bundle, and use the trusted official astra-plugin CLI to verify the actual file. GitHub hashes provide integrity, not independent code signing.
-3. Import through the supported Astra UI, retaining plugin ID astra-personal-core. Review the existing fire_trigger and speak permissions. No new permission ID is introduced in 0.56.0.
+3. Import through the supported Astra UI, retaining plugin ID astra-personal-core. Review the existing fire_trigger and speak permissions. No new permission ID is introduced in 1.0.0.
 4. Enable only desired native profile, music fallback, library, voice, reminders or update settings. Diagnostics sharing is an independent local opt-in. Brave requires your own optional API credentials.
 5. Confirm the installed version using personal_core_status and run [desktop acceptance](desktop-acceptance.md). Record actual outcomes rather than assuming CI proves host behavior.
 

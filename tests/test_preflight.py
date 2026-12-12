@@ -24,6 +24,15 @@ class PreflightTest(unittest.TestCase):
             self.assertFalse(manifest_check(p))
             p.write_text(source.replace("music_provider = true","music_provider = false"),encoding="utf-8")
             self.assertFalse(manifest_check(p))
+    def test_packaged_manifest(self):
+        root=Path(__file__).resolve().parent.parent
+        source=(root/"plugin.toml").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"plugin.toml"
+            p.write_text(source.replace('"personal_core.astra_plugin"','"src.personal_core.astra_plugin"',1),encoding="utf-8")
+            self.assertTrue(manifest_check(p))
+            p.write_text(source.replace('command = "python"','command = "other"'),encoding="utf-8")
+            self.assertFalse(manifest_check(p))
     def test_missing(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertFalse(manifest_check(Path(d)/"missing.toml"))

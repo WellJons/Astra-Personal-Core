@@ -1,6 +1,12 @@
 # Astra Personal Core
 
-Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
+Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
+
+## 1.0.0 — feature-complete baseline for desktop acceptance
+- Freeze the feature set for the first full desktop installation; live acceptance still required.
+- Include the seventh known SQLite store (handoffs) in backup format 2, revoke copied one-time handoff authorizations, retain verification of legacy format 1 backups.
+- Preflight recognizes both source and packaged entrypoints.
+- See [installation](docs/install.md), [maintenance](docs/maintenance.md), [desktop acceptance](docs/desktop-acceptance.md), and [release scope](docs/release-1.0.md). Install only the published CI-verified bundle from GitHub Releases. No Astra catalogue publication or silent import.
 
 ## 0.56.0
 - Operator-only verified backup of known local profile and six SQLite stores, with SHA-256 manifest and offline verification. No overwrite or automatic restore.

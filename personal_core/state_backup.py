@@ -12,8 +12,10 @@ from . import __version__
 from .maintenance import backup
 from .profile import config_dir,load
 
-DATABASES=("core.sqlite3","checkpoints.sqlite3","apps.sqlite3","music.sqlite3","adaptation.sqlite3","activity.sqlite3")
+LEGACY_DATABASES=("core.sqlite3","checkpoints.sqlite3","apps.sqlite3","music.sqlite3","adaptation.sqlite3","activity.sqlite3")
+DATABASES=(*LEGACY_DATABASES,"handoffs.sqlite3")
 FILES=(*DATABASES,"profile.json")
+LEGACY_FILES=(*LEGACY_DATABASES,"profile.json")
 MANIFEST="backup-manifest.json"
 
 def _digest(path):
@@ -32,14 +34,15 @@ def verify_state(folder):
     if manifest.is_symlink() or not manifest.is_file() or manifest.stat().st_size>32768:
         raise ValueError("Missing or invalid backup manifest")
     data=json.loads(manifest.read_text(encoding="utf-8"))
-    if not isinstance(data,dict) or data.get("format")!=1 or data.get("plugin_id")!="astra-personal-core":
+    if not isinstance(data,dict) or type(data.get("format")) is not int or data["format"] not in (1,2) or data.get("plugin_id")!="astra-personal-core":
         raise ValueError("Unknown backup format")
+    expected_files=LEGACY_FILES if data["format"]==1 else FILES
     entries=data.get("files");missing=data.get("missing")
-    if not isinstance(entries,list) or not isinstance(missing,list) or any(not isinstance(x,str) or x not in FILES for x in missing):
+    if not isinstance(entries,list) or not isinstance(missing,list) or any(not isinstance(x,str) or x not in expected_files for x in missing):
         raise ValueError("Invalid backup index")
     seen=set()
     for entry in entries:
-        if not isinstance(entry,dict) or entry.get("name") not in FILES or entry["name"] in seen:
+        if not isinstance(entry,dict) or entry.get("name") not in expected_files or entry["name"] in seen:
             raise ValueError("Invalid backup entry")
         name=entry["name"];seen.add(name);path=folder/name
         if path.is_symlink() or not path.is_file() or _record(path)!=entry:
@@ -48,11 +51,12 @@ def verify_state(folder):
             with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro",uri=True)) as db:
                 if db.execute("PRAGMA integrity_check").fetchall()!=[("ok",)]:raise ValueError("Invalid database: "+name)
         else:load(path)
-    if seen.intersection(missing) or seen.union(missing)!=set(FILES) or len(missing)!=len(set(missing)):
+    if seen.intersection(missing) or seen.union(missing)!=set(expected_files) or len(missing)!=len(set(missing)):
         raise ValueError("Incomplete backup index")
     if {p.name for p in folder.iterdir()}!=seen|{MANIFEST}:
         raise ValueError("Unexpected backup files")
     return {"status":"verified","files":len(seen),"missing":missing,"source_version":data.get("source_version"),
+            "format":data["format"],"not_in_backup_format":sorted(set(FILES)-set(expected_files)),
             "host_settings_included":False,"restored":False,"cross_database_atomic":False}
 
 def backup_state(destination,*,source=None,confirmed=False):
@@ -72,7 +76,16 @@ def backup_state(destination,*,source=None,confirmed=False):
             if not src.exists():missing.append(name);continue
             if not src.is_file():raise ValueError("Unexpected state file: "+name)
             target=dest/name
-            if name in DATABASES:backup(src,target)
+            if name in DATABASES:
+                backup(src,target)
+                if name=="handoffs.sqlite3":
+                    # One-time authorizations must not be reactivated by restoring a backup.
+                    # The original database is untouched. Historical metadata is retained.
+                    with closing(sqlite3.connect(target)) as db:
+                        db.execute("PRAGMA secure_delete=ON")
+                        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='handoffs'").fetchone():
+                            db.execute("UPDATE handoffs SET state='revoked',body='' WHERE state IN ('draft','approved')")
+                        db.commit()
             else:
                 load(src)
                 fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -80,11 +93,11 @@ def backup_state(destination,*,source=None,confirmed=False):
                 load(target)
             entries.append(_record(target))
         if not entries:raise ValueError("No Personal Core state to back up")
-        manifest={"format":1,"plugin_id":"astra-personal-core","source_version":__version__,
+        manifest={"format":2,"plugin_id":"astra-personal-core","source_version":__version__,
                   "created_at_utc":datetime.now(timezone.utc).isoformat(),"files":entries,"missing":missing}
         fd=os.open(dest/MANIFEST,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,"w",encoding="utf-8") as stream:json.dump(manifest,stream,indent=2)
-        return {**verify_state(dest),"folder":str(dest),"host_closed_by_operator":True}
+        return {**verify_state(dest),"folder":str(dest),"host_closed_by_operator":True,"handoff_authorizations_copied":False}
     except BaseException:
         shutil.rmtree(dest)
         raise

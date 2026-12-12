@@ -1,4 +1,6 @@
 import tempfile
+import json
+from personal_core.share import Handoffs
 import unittest
 from pathlib import Path
 from personal_core.state_backup import backup_state,verify_state
@@ -25,6 +27,27 @@ class StateBackupTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):backup_state(self.dest,source=self.source,confirmed=True)
         (self.dest/"profile.json").write_text("{}")
         with self.assertRaises(ValueError):verify_state(self.dest)
+    def test_handoff_backup_does_not_restore_one_time_consent(self):
+        source=Handoffs(Store(self.source/"handoffs.sqlite3"))
+        item=source.draft("Disposable text")
+        source.approve(item["id"],item["hash"],confirmed=True)
+        result=backup_state(self.dest,source=self.source,confirmed=True)
+        self.assertEqual(result["format"],2)
+        self.assertEqual(result["files"],4)
+        self.assertFalse(result["handoff_authorizations_copied"])
+        copy=Handoffs(Store(self.dest/"handoffs.sqlite3"))
+        self.assertEqual(copy.consume(item["id"])["status"],"unavailable")
+        self.assertEqual(source.consume(item["id"])["status"],"ok")
+    def test_legacy_manifest_still_verifies(self):
+        backup_state(self.dest,source=self.source,confirmed=True)
+        path=self.dest/"backup-manifest.json"
+        data=json.loads(path.read_text(encoding="utf-8"))
+        data["format"]=1
+        data["missing"].remove("handoffs.sqlite3")
+        path.write_text(json.dumps(data),encoding="utf-8")
+        result=verify_state(self.dest)
+        self.assertEqual(result["status"],"verified")
+        self.assertEqual(result["not_in_backup_format"],["handoffs.sqlite3"])
     def test_failed_backup_cleanup(self):
         (self.source/"profile.json").write_text('{"unknown":"setting"}')
         with self.assertRaises(ValueError):backup_state(self.dest,source=self.source,confirmed=True)
