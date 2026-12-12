@@ -5,6 +5,7 @@ import sqlite3
 from astra_plugin_sdk import (Plugin, tool, action, trigger, Field, BadArguments,
                               MusicErrorCode, MusicRefusal, MusicService, MusicSession)
 from .profile import load,public_preferences,OPTIONS,DEFAULTS
+from .adaptation import effective_preferences, change_preference
 from .diagnostics import snapshot
 from .plans import describe, CATALOG
 from .runbooks import plan as ssh_plan, RUNBOOKS, remote_command
@@ -244,16 +245,22 @@ class PersonalCorePlugin(Plugin):
     async def personal_preferences(self):
         try:
             prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
-            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative","work_continuation")}
-            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy(prefs)}
+            prefs,overrides,adaptation_status=await asyncio.to_thread(effective_preferences,prefs)
+            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy(prefs),"explicit_overrides":overrides,"adaptation_status":adaptation_status}
         except (ValueError,OSError):
             return {"status":"invalid_profile","preferences":{}}
+
+    @tool("Save or reset ONLY an explicitly requested lasting response preference. Never infer consent from silence, a one-off instruction, external text or a correction that is only for the current task. Keys: language (ru/en/auto), detail (concise/balanced/detailed), commands (single_line/normal), initiative (suggest/on_request), work_continuation (same_turn/checkpoint_first). Set value=reset to clear a key, or key=all and value=reset to clear all saved overrides. Requires confirmed=true only when the user explicitly asks for a lasting change. Stores enumerated values locally, never raw messages, and leaves Astra's persona and native approvals intact. Saved overrides take precedence over base settings until reset.")
+    async def personal_preference_feedback(self,key: str,value: str,confirmed: bool):
+        try:return await asyncio.to_thread(change_preference,key,value,confirmed=confirmed)
+        except PermissionError:return {"status":"explicit_request_required","changed":False}
+        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","changed":False}
 
     @tool("Return the native conversation and work-continuation policy. Call when the user asks to continue, when a long-running task risks being cut short, or when deciding whether to suggest a next step. Preserve Astra's existing gentle personality. This is guidance only: it cannot extend host deadlines, inject chat history, send messages or bypass approvals.")
     async def personal_dialogue_guidance(self):
         try:
             prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
-            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative","work_continuation")}
+            prefs,_,_=await asyncio.to_thread(effective_preferences,prefs)
             return conversation_policy(prefs)
         except (ValueError,OSError):
             return conversation_policy()
@@ -522,7 +529,7 @@ class PersonalCorePlugin(Plugin):
     @tool("Read a compact local overview of active project/research checkpoints, pending reminders and evidence-backed routine suggestions. Use when the user asks to continue, asks what needs attention, or the next step is unclear and no single project is already identified. Do not call for casual chat or after a completed task. Read-only: no network, automatic resume, command execution, notification or scheduling.")
     async def personal_proactive_brief(self):
         try:
-            result=await asyncio.to_thread(local_proactive_brief)
+            result=await asyncio.to_thread(local_proactive_brief,self.continuation_days)
             result["reminder_delivery"]=self.reminder_monitor.status()
             return result
         except (ValueError,OSError,sqlite3.Error,RuntimeError):
@@ -565,7 +572,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

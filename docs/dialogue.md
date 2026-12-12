@@ -30,3 +30,9 @@ Model guidance calls this brief once when the user asks to continue or asks what
 ## 0.31.0 conversation rhythm
 
 The model-facing guidance now makes several expectations explicit: a short “continue” resumes the active task and should lead to actual work, not a status-only answer; several coherent safe steps should be completed before stopping; casual conversation should remain casual rather than becoming a checklist; and progress reports should appear at meaningful milestones instead of repeating after every micro-change. When a search limit is reached, preserve findings already obtained, distinguish a provider quota from the host deadline, and explain the next concrete step. These remain model-facing instructions: the plugin cannot force Astra to call a tool or extend a host deadline.
+
+## 0.40.0 explicit preference adaptation
+
+When the user explicitly requests a lasting change, `personal_preference_feedback` stores a supported enum locally in `adaptation.sqlite3`. It never stores the utterance, credentials, sensitive traits, or inferred opinions. The five supported preference keys and allowed values are the same as the practical response settings. A current-turn instruction overrides saved values for that turn. A saved override takes precedence over the local or native base setting until the user resets it. Say that a specific preference should return to default to reset it, or request reset of all learned response preferences. `personal_preferences` exposes the explicit overrides and read status; the separate dialogue tool uses the same effective values. Astra still has to call the tools; no changes to native voice, model, approval flow or subscription.
+
+The proactive brief uses the configured 14/30/90/180 day horizon, and the dialogue guidance discourages redundant preference and dialogue calls for the same response.

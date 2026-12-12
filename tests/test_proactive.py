@@ -18,7 +18,8 @@ class ProactiveBriefTests(unittest.TestCase):
             with patch("personal_core.proactive.config_dir",return_value=root), \
                  patch("personal_core.proactive.suggest_continuation",return_value={"status":"ok","candidates":[{"alias":"demo","next_step":"Continue demo"}]}) as projects, \
                  patch("personal_core.proactive.local_suggestions",side_effect=lambda scope,*a:[{"scope":scope,"suggestion_id":"routine:"+scope}] if scope=="work" else []) as routines:
-                result=local_proactive_brief()
+                result=local_proactive_brief(30)
+            self.assertEqual(result["lookback_days"],30)
             self.assertEqual(result["status"],"ok")
             self.assertEqual(result["projects"][0]["alias"],"demo")
             self.assertEqual(result["reminders"][0]["title"],"Check archive")
@@ -28,7 +29,7 @@ class ProactiveBriefTests(unittest.TestCase):
             self.assertFalse(result["auto_resume"])
             self.assertFalse(result["auto_execute"])
             self.assertFalse(result["auto_schedule"])
-            projects.assert_called_once_with(90)
+            projects.assert_called_once_with(30)
             self.assertEqual(routines.call_count,2)
 
     def test_does_not_create_database_when_none_exists(self):

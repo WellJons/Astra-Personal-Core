@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.40.0
+- Persistent, explicitly requested response preference feedback: language, detail, command format, initiative and work-continuation mode. Local enum-only database; no chat logging, model retraining, or persona override. Saved overrides take precedence over base preferences until reset.
+- Combined dialogue/preference guidance discourages duplicate calls and forced conversational endings. Current-turn instructions take priority.
+- Proactive brief now respects the configured continuation lookback period. No new native permissions.
+
 ## 0.39.0
 - Optional automatic preparation of newer GitHub releases without a saved command or SSH: checks metadata, downloads and verifies through the locally installed official CLI. Existing verified files can be reused after revalidation. Manual Astra import still required.
 - Fixed outdated updater permission allowlist to accept existing native speech permission; rejects unexpected capabilities/entrypoint. No new permission IDs.
