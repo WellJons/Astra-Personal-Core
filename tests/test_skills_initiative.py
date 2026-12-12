@@ -89,6 +89,8 @@ class SkillsTest(unittest.TestCase):
         found=suggestions(self.store,"work")
         self.assertEqual(found[0]["proposal"]["steps"],["system.info"])
         self.assertFalse(found[0]["auto_execute"])
+        self.assertIn("latest",found[0]["evidence_summary"])
+        self.assertTrue(found[0]["review_required"])
         self.assertEqual(self.k.list("work"),[])
         self.assertEqual(suggestions(self.store,"work",minimum=4),[])
 

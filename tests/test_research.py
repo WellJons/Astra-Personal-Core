@@ -40,5 +40,8 @@ class ResearchTest(unittest.TestCase):
         self.assertTrue(any("one line" in item.lower() for item in policy["rules"]))
         self.assertTrue(any("personal_initiative_suggestions" in item for item in policy["rules"]))
         self.assertTrue(any("personal_ssh_batch_preview" in item for item in policy["rules"]))
+        self.assertTrue(any("status-only reply" in item for item in policy["rules"]))
+        self.assertTrue(any("casual chat" in item for item in policy["rules"]))
+        self.assertTrue(any("provider quota" in item for item in policy["rules"]))
 
 if __name__=="__main__": unittest.main()

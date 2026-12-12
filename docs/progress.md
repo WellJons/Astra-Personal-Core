@@ -2,21 +2,21 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 candidate |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
-| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 |
-| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 |
-| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 |
-| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 |
-| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 |
-| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 |
-| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 |
-| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 |
-| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
-| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
-| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 76 | 77 |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 candidate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
+| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 | 92 |
+| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 | 88 |
+| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 | 80 |
+| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 | 95 |
+| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 | 65 |
+| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 | 84 |
+| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 | 80 |
+| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 | 55 |
+| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
+| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
+| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 75 | 76 | 77 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
 
@@ -38,4 +38,6 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 
 0.29.0: approved diagnostic skill runs populate minimal local audit metadata; model-facing initiative suggestions now use actual repeated successful runs. No automatic execution or scheduling; desktop acceptance unchanged.
 
-0.30.0: fixed read-only SSH runbooks can be sent to the existing native connector as one command invocation; model guidance covers evidence-backed initiative suggestions and SSH batching. Connector prompt behavior still requires desktop acceptance.
+0.30.0: fixed read-only SSH runbooks can be sent to the existing native connector as one command invocation; model guidance covers evidence-backed initiative suggestions and SSH batching. Connector prompt behavior still requires desktop acceptance. The historical 0.29.0 and 0.30.0 overall values are corrected to the stated nearest-integer arithmetic mean.
+
+0.31.0 candidate: persistent one-time reminders with local storage and owner-configured native trigger delivery; no new host permission IDs, chat messaging, recurrence or command execution. Dialogue guidance now prioritizes actual continuation, natural casual conversation and honest handling of search limits. Initiative suggestions expose their evidence window and latest successful run. Live trigger delivery and installed-desktop acceptance remain unverified; overall estimate 77%.

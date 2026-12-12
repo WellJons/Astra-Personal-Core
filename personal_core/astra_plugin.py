@@ -23,6 +23,8 @@ from .media import MediaController, OPERATIONS
 from .music_library import MusicLibrary, local_library, SERVICES
 from .continuation import suggest_continuation, record_feedback
 from .initiative import local_suggestions
+from .reminders import local_reminders
+from .reminder_monitor import ReminderMonitor
 from .search_provider import SearchProvider
 from .voice_companion import VoiceCompanion
 from .research_journal import journal_search, journal_page
@@ -36,6 +38,7 @@ class PersonalCorePlugin(Plugin):
         self.voice_companion=VoiceCompanion(self)
         self.return_monitor=ReturnMonitor(self, idle_snapshot,voice=self.voice_companion)
         self.update_monitor=UpdateMonitor(self,check_update)
+        self.reminder_monitor=ReminderMonitor(self,local_reminders)
         self.media=MediaController()
         self.music_library_enabled=False
         self.music_service='yandex'
@@ -54,6 +57,7 @@ class PersonalCorePlugin(Plugin):
         await self.voice_companion.configure(config)
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
+        self.reminder_monitor.configure(isinstance(config,dict) and config.get('reminders_enabled') is True)
         self.native_profile=None
         if not isinstance(config,dict) or config.get("native_profile") is not True:
             return
@@ -75,14 +79,20 @@ class PersonalCorePlugin(Plugin):
     def on_update_available(self):
         pass
 
+    @trigger("Personal Core reminder due")
+    def on_reminder_due(self):
+        pass
+
     async def on_active_triggers(self, active_types: list[str]):
         self.return_monitor.listeners("on_user_return" in active_types)
         self.update_monitor.listeners("on_update_available" in active_types)
+        self.reminder_monitor.listeners("on_reminder_due" in active_types)
 
     async def on_shutdown(self):
         await self.return_monitor.close()
         await self.voice_companion.close()
         await self.update_monitor.close()
+        await self.reminder_monitor.close()
         await self.search_provider.close()
 
     @action("Personal Core: diagnostic preview", fields=[
@@ -355,14 +365,30 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(lambda:local_library().remove(track_id))
         except (ValueError,OSError,RuntimeError):return {"status":"unavailable","removed":False}
 
-    @tool("Review recent local executions of owner-approved read-only diagnostic skills and suggest a repeatable routine when the same safe checks have succeeded across multiple days. Use when the user asks what could be improved or automated, or when a recurring diagnostic workflow is apparent. Scope must be work or development. Returns evidence counts and a proposal only; never creates, schedules or executes a skill. Reads only minimal local task audit metadata, not chat history, file contents or command output.")
-    async def personal_initiative_suggestions(self,scope: str,days: int=14,minimum: int=3):
-        try:return {"status":"ok","suggestions":await asyncio.to_thread(local_suggestions,scope,days,minimum),"auto_execute":False,"auto_schedule":False}
-        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","suggestions":[],"auto_execute":False,"auto_schedule":False}
+    @tool("Create a one-time local reminder only when the user explicitly asks to be reminded. due_at must be an ISO-8601 date/time with an explicit UTC offset. The reminder is stored locally; delivery requires the owner-enabled reminders setting and a saved native command listening to on_reminder_due. No chat message, command execution or recurring schedule is created.")
+    async def personal_reminder_add(self,scope: str,title: str,due_at: str):
+        try:
+            result=await asyncio.to_thread(lambda:local_reminders().add(scope,title,due_at))
+            result["notification_ready"]=self.reminder_monitor.eligible()
+            result["setup_required"]=not self.reminder_monitor.eligible()
+            return result
+        except (ValueError,OSError,sqlite3.Error):
+            return {"status":"invalid_or_unavailable","saved":False}
+
+    @tool("List pending, missed or uncertain one-time reminders in the requested scope. Local metadata only; does not execute or notify.")
+    async def personal_reminder_list(self,scope: str):
+        try:return await asyncio.to_thread(lambda:local_reminders().list(scope))
+        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","reminders":[]}
+
+    @tool("Cancel exactly one pending reminder by its returned ID and scope. Only use when the user explicitly asks to cancel it. A reminder already delivered, missed or in uncertain delivery state cannot be cancelled.")
+    async def personal_reminder_cancel(self,scope: str,reminder_id: str):
+        try:return await asyncio.to_thread(lambda:local_reminders().cancel(scope,reminder_id))
+        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","cancelled":False}
+
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_ssh_batch_preview"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_reminder_add","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

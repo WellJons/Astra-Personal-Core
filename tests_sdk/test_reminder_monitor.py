@@ -1,0 +1,52 @@
+import tempfile
+import unittest
+from datetime import datetime,timedelta,timezone
+from pathlib import Path
+from unittest.mock import AsyncMock,Mock
+from personal_core.reminders import ReminderStore
+from personal_core.reminder_monitor import ReminderMonitor
+
+class ReminderMonitorTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.store=ReminderStore(Path(self.tmp.name)/"core.sqlite3")
+        self.now=datetime.now(timezone.utc)
+        self.store.add("work","Check camera archive",(self.now+timedelta(seconds=31)).isoformat(),now=self.now)
+        self.host=Mock(host=object(),fire_trigger=AsyncMock())
+        self.monitor=ReminderMonitor(self.host,lambda:self.store,interval=1)
+        self.addAsyncCleanup(self.monitor.close)
+
+    async def test_requires_opt_in_and_listener(self):
+        self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.host.fire_trigger.assert_not_awaited()
+        self.monitor.enabled=True
+        self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"pending")
+        self.monitor.listening=True
+        self.assertTrue(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.host.fire_trigger.assert_awaited_once()
+        self.assertEqual(self.store.counts()["fired"],1)
+
+    async def test_failure_is_uncertain_and_not_retried(self):
+        self.host.fire_trigger.side_effect=RuntimeError("synthetic")
+        self.monitor.enabled=True;self.monitor.listening=True
+        self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.assertEqual(self.monitor.last_outcome,"trigger_failed_no_retry")
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"uncertain")
+        await self.monitor.tick(0,now=self.now+timedelta(minutes=2))
+        self.host.fire_trigger.assert_awaited_once()
+
+    async def test_host_unavailable_keeps_reminder_pending(self):
+        self.host.host=None;self.monitor.enabled=True;self.monitor.listening=True
+        self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"pending")
+        self.host.fire_trigger.assert_not_awaited()
+
+    async def test_restart_recovers_inflight_without_replay(self):
+        self.store.claim_due(self.now+timedelta(minutes=1))
+        self.monitor.enabled=True;self.monitor.listening=True
+        self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"uncertain")
+        self.host.fire_trigger.assert_not_awaited()
+
+if __name__=="__main__":unittest.main()

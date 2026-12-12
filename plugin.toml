@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.30.0"
+version = "0.31.0"
 description = "Personalized native conversation preferences, project continuity and local tools"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -18,7 +18,7 @@ triggers = true
 web_search = true
 
 [permissions]
-fire_trigger = { reason = "Run your saved return and update-availability automations only when explicitly enabled" }
+fire_trigger = { reason = "Run owner-configured return, update and reminder automations only when explicitly enabled" }
 
 speak = { reason = "Optional return greetings in Astra voice without a saved command; off by default" }
 
@@ -107,6 +107,12 @@ schema = """
       "default": false,
       "title": "$config.update_notifications.title",
       "description": "$config.update_notifications.description"
+    },
+    "reminders_enabled": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.reminders_enabled.title",
+      "description": "$config.reminders_enabled.description"
     },
     "media_fallback": {
       "type": "boolean",

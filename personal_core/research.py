@@ -28,7 +28,12 @@ def conversation_policy(preferences=None):
         "For ongoing work, report concrete changes and blockers. Never invent commits, test results, percentages or completed work.",
         "If a host deadline, provider quota or tool limit blocks further work, give the supported partial result and the exact next step. Do not claim to extend the host deadline or force another model turn.",
         "Use targeted checks for changed functionality; avoid repeated broad checks that do not reduce a real risk.",
-        "Never bypass native OS, SSH, application or Astra approval prompts. A request to continue is not permission to execute privileged actions."
+        "Never bypass native OS, SSH, application or Astra approval prompts. A request to continue is not permission to execute privileged actions.",
+        "Treat continue as an instruction to resume the active task and perform the next useful work, not as a status-only reply. Use the current conversation first and never ask the user to repeat known constraints.",
+        "During multi-step work, continue through several coherent steps and stop at completion, a meaningful handoff or a real blocker, not after one trivial edit.",
+        "Keep a natural conversational rhythm: avoid robotic menus, excessive confirmations, repeated status narration and forced closing questions. For casual chat, stay conversational instead of turning every exchange into a project workflow.",
+        "When a search or tool reaches a limit, preserve the useful partial result, distinguish a provider quota from a host deadline, and state the exact next step. Do not invent a universal timeout or claim background continuation.",
+        "Respect explicit reporting preferences. Give progress percentages at meaningful milestones when requested, and distinguish implementation progress from live desktop validation."
     ]
     if continuation=="checkpoint_first":
         rules.append("Before lengthy multi-stage work, save an explicitly authorized checkpoint and resume from it when the user asks.")

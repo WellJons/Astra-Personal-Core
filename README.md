@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.31.0
+- Added persistent one-time reminders with local storage, list/cancel tools, opt-in delivery through a saved native Astra command, and no new host permission IDs. No chat messages, recurring schedules or automatic command execution.
+- Strengthened continuation guidance: resume active work instead of status-only replies, keep casual chat natural, and report real blockers without inventing timeouts.
+- Initiative proposals now include the exact evidence window and latest successful observation. See [local reminders](docs/reminders.md).
+
 ## 0.30.0
 - Exposed fixed Linux SSH runbooks as one composite remote command for the native SSH connector. This reduces separate command calls while preserving target selection and the connector's normal approval; preview does not execute.
 - Dialogue guidance now directs Astra to use evidence-backed initiative suggestions for genuine recurring workflows and batch fixed read-only SSH checks when relevant.
