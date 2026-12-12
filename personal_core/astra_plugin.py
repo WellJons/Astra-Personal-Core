@@ -365,6 +365,11 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(lambda:local_library().remove(track_id))
         except (ValueError,OSError,RuntimeError):return {"status":"unavailable","removed":False}
 
+    @tool("Review recent local executions of owner-approved read-only diagnostic skills and suggest a repeatable routine when the same safe checks have succeeded across multiple days. Use when the user asks what could be improved or automated, or when a recurring diagnostic workflow is apparent. Scope must be work or development. Returns evidence counts and a proposal only; never creates, schedules or executes a skill. Reads only minimal local task audit metadata, not chat history, file contents or command output.")
+    async def personal_initiative_suggestions(self,scope: str,days: int=14,minimum: int=3):
+        try:return {"status":"ok","suggestions":await asyncio.to_thread(local_suggestions,scope,days,minimum),"auto_execute":False,"auto_schedule":False}
+        except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","suggestions":[],"auto_execute":False,"auto_schedule":False}
+
     @tool("Create a one-time local reminder only when the user explicitly asks to be reminded. due_at must be an ISO-8601 date/time with an explicit UTC offset. The reminder is stored locally; delivery requires the owner-enabled reminders setting and a saved native command listening to on_reminder_due. No chat message, command execution or recurring schedule is created.")
     async def personal_reminder_add(self,scope: str,title: str,due_at: str):
         try:
