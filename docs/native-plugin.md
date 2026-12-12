@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.4.0)
+# Native Personal Core plugin (0.5.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capability `tools`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -34,3 +34,5 @@ py -3.12 -m unittest discover -s tests_sdk -v
 Plugin manifest and entrypoint are prepared; actual bundle/build/install/registration on Astra Desktop and tool dispatch through daemon still need testing. Do not enable client/send_chat_message permissions. SDK imports and method tests are not proof of actual host integration. No automatic context injection: preferences are available only when Astra calls the tool. A later phase may add host-supported context features if verified.
 
 Two additional native tools expose the fixed diagnostic catalog and plan previews only. They never execute a command or approve a task. Local plan execution and SSH remain operator CLI features. See [plans and context](plans-context.md) and [SSH](ssh-runbooks.md).
+
+The sixth native tool, personal_skill_preview, proposes a declarative composition of two allowed read-only diagnostic functions. It does not create database rows, approve or execute anything. See [Skill Factory](skills-initiative.md).

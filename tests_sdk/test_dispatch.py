@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -23,5 +23,10 @@ class DispatchTest(unittest.TestCase):
             self.assertFalse(preview["executes"])
             self.assertEqual(len(preview["preview"]["steps"]),4)
             self.assertEqual(h.call_tool("personal_diagnostic_preview",name="arbitrary").json["status"],"unknown_scenario")
+            skill=h.call_tool("personal_skill_preview",name="my-health",tool_ids="system.info,system.disk").json
+            self.assertEqual(skill["status"],"draft_preview")
+            self.assertFalse(skill["executes"])
+            self.assertTrue(skill["requires_operator_review"])
+            self.assertEqual(h.call_tool("personal_skill_preview",name="bad",tool_ids="shell").json["status"],"invalid")
 
 if __name__=="__main__": unittest.main()

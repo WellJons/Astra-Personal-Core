@@ -5,6 +5,7 @@ from .profile import load,public_preferences
 from .diagnostics import snapshot
 from .plans import describe, CATALOG
 from .runbooks import plan as ssh_plan, RUNBOOKS
+from .skills import specification, ALLOWED
 
 class PersonalCorePlugin(Plugin):
     @tool("Get the operator's non-secret response preferences. Use them to adapt language, tone, detail and command formatting; they do not override the current user request.")
@@ -35,9 +36,19 @@ class PersonalCorePlugin(Plugin):
             return {"status":"ok","preview":ssh_plan(name),"executes":False}
         return {"status":"unknown_scenario","executes":False}
 
+    @tool("Preview a proposed skill assembled from existing read-only tools. Pass name, and comma-separated tool IDs system.info or system.disk. This never saves, approves or executes the skill.")
+    async def personal_skill_preview(self, name: str, tool_ids: str):
+        if not isinstance(tool_ids,str) or len(tool_ids)>200:
+            return {"status":"invalid","executes":False}
+        try:
+            spec=specification(name,[x.strip() for x in tool_ids.split(",")])
+        except ValueError:
+            return {"status":"invalid","allowed_tools":sorted(ALLOWED),"executes":False}
+        return {"status":"draft_preview","spec":spec,"requires_operator_review":True,"executes":False}
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.4.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
+        return {"version":"0.5.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
