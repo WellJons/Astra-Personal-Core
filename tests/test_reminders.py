@@ -1,6 +1,7 @@
 import tempfile
 import sqlite3
 import unittest
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -74,12 +75,13 @@ class ReminderStoreTest(unittest.TestCase):
 
     def test_existing_database_migration(self):
         path=self.store.path.with_name("old.sqlite3")
-        with sqlite3.connect(path) as db:
-            db.execute("""CREATE TABLE reminders(id TEXT PRIMARY KEY,scope TEXT NOT NULL,title TEXT NOT NULL,
-                due_at_utc TEXT NOT NULL,due_at_display TEXT NOT NULL,state TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,dispatched_at TEXT)""")
-            db.execute("INSERT INTO reminders(id,scope,title,due_at_utc,due_at_display,state) VALUES(?,?,?,?,?,'pending')",
-                       ("a"*32,"work","Old",self.due(),self.due()))
+        with closing(sqlite3.connect(path)) as db:
+            with db:
+                db.execute("""CREATE TABLE reminders(id TEXT PRIMARY KEY,scope TEXT NOT NULL,title TEXT NOT NULL,
+                    due_at_utc TEXT NOT NULL,due_at_display TEXT NOT NULL,state TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,dispatched_at TEXT)""")
+                db.execute("INSERT INTO reminders(id,scope,title,due_at_utc,due_at_display,state) VALUES(?,?,?,?,?,'pending')",
+                           ("a"*32,"work","Old",self.due(),self.due()))
         old=ReminderStore(path)
         self.assertEqual(old.list("work")["reminders"][0]["recurrence"],"none")
         self.assertEqual(ReminderStore(path).list("work")["reminders"][0]["title"],"Old")
