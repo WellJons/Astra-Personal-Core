@@ -38,5 +38,7 @@ class ResearchTest(unittest.TestCase):
         self.assertFalse(policy["host_deadline_control"])
         self.assertFalse(policy["automatic_context_injection"])
         self.assertTrue(any("one line" in item.lower() for item in policy["rules"]))
+        self.assertTrue(any("personal_initiative_suggestions" in item for item in policy["rules"]))
+        self.assertTrue(any("personal_ssh_batch_preview" in item for item in policy["rules"]))
 
 if __name__=="__main__": unittest.main()

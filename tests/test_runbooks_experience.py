@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from personal_core.runbooks import plan,invocation,execute
+from personal_core.runbooks import plan,invocation,execute,remote_command
 from personal_core.experience import Experience
 from personal_core.store import Store
 
@@ -16,6 +16,13 @@ class RunbookTest(unittest.TestCase):
         self.assertIn("StrictHostKeyChecking=yes",args)
         self.assertIn("df -h /",args[-1])
         self.assertIn("exit \"$failed\"",args[-1])
+    def test_remote_batch_preview(self):
+        command=remote_command('linux-network')
+        self.assertIn('ip -brief link',command)
+        self.assertIn('ss -s',command)
+        self.assertIn('exit "$failed"',command)
+        self.assertEqual(invocation('linux-network','host')[-1],command)
+        with self.assertRaises(ValueError):remote_command('custom')
     def test_invalid_inputs(self):
         for alias in ("-oProxyCommand=x","a;whoami","user@host","a b"):
             with self.assertRaises(ValueError): invocation("linux-health",alias)
