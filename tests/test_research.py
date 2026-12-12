@@ -1,0 +1,36 @@
+import unittest,json,tempfile
+from pathlib import Path
+from unittest.mock import patch
+from personal_core.checkpoints import Checkpoints
+from personal_core.store import Store
+from personal_core.research import save_research,resume_research,research_plan,conversation_policy,validate
+
+class ResearchTest(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.k=Checkpoints(Store(Path(tmp.name)/"test.db"))
+        self.k.register("research-demo","Example",confirmed=True)
+        for name,fn in (("read_checkpoint",self.k.read),("save_checkpoint",self.k.save)):
+            p=patch("personal_core.research."+name,fn);p.start();self.addCleanup(p.stop)
+        self.data={"goal":"Compare docs","findings":"One source read","pending":"Check second source","sources":["https://example.org/docs"],"stop_reason":"timeout"}
+    def test_resume(self):
+        self.assertTrue(save_research("research-demo",0,json.dumps(self.data))["saved"])
+        r=resume_research("research-demo")
+        self.assertEqual(r["progress"],self.data)
+        self.assertFalse(r["auto_retry"])
+        self.assertEqual(save_research("research-demo",0,json.dumps(self.data))["status"],"revision_conflict")
+    def test_disable(self):
+        self.k.set_enabled("research-demo",False,confirmed=True)
+        self.assertEqual(resume_research("research-demo")["status"],"unavailable")
+        self.assertFalse(save_research("research-demo",0,json.dumps(self.data))["saved"])
+    def test_no_overwrite_normal(self):
+        self.k.save("research-demo",0,"active","Normal project","Next")
+        self.assertEqual(save_research("research-demo",1,json.dumps(self.data))["status"],"not_research_project")
+    def test_invalid(self):
+        for change in ({"sources":["file:///tmp/x"]},{"sources":["https://u:p@example.org"]},{"stop_reason":"complete"},{"pending":""}):
+            with self.assertRaises(ValueError): validate(self.data|change)
+    def test_plan(self):
+        self.assertFalse(research_plan("Example")["executes"])
+        self.assertEqual(conversation_policy()["style"],"native")
+
+if __name__=="__main__": unittest.main()

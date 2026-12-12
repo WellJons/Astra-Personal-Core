@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.14.0)
+# Native Personal Core plugin (0.15.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -53,3 +53,5 @@ In 0.9.0, use the built-in Astra plugin settings for preferences by enabling nat
 0.13.0 adds music search links and three manual/native-editor actions. No DOM access, polling, auto chat messages or service credentials. See [companion](companion.md).
 
 0.14.0 adds three checkpoint tools, owner-controlled project access, and a return-status native action. No host RPC permissions or DOM access. The action does not schedule itself or speak; configure native commands explicitly. See [checkpoints](checkpoints.md).
+
+0.15.0 provides research plans and resumable checkpoints through a dedicated enabled project alias. It does not change model deadlines, provider quotas or chat lifecycle. See [research](research.md).
