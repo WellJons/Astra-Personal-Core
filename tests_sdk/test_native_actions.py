@@ -1,0 +1,27 @@
+import unittest
+from unittest.mock import patch
+from astra_plugin_sdk.testing import Harness
+from personal_core.astra_plugin import PersonalCorePlugin
+from personal_core.profile import DEFAULTS
+
+class NativeActionsTest(unittest.TestCase):
+    def test_native_config(self):
+        with patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin(),config={"native_profile":True,"tone":"friendly","commands":"single_line"}) as h:
+            result=h.call_tool("personal_preferences").json
+            self.assertEqual(result["preferences"]["tone"],"friendly")
+            self.assertEqual(result["preferences"]["commands"],"single_line")
+            self.assertNotIn("diagnostics",result["preferences"])
+    def test_actions_registered(self):
+        with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), Harness(PersonalCorePlugin()) as h:
+            actions={x.type:x for x in h.actions()}
+            self.assertEqual(set(actions),{"diagnostic_preview_action","local_health_action"})
+            self.assertFalse(actions["local_health_action"].ai_available)
+            self.assertFalse(actions["diagnostic_preview_action"].ai_available)
+            result=h.execute_action("diagnostic_preview_action",scenario="linux-health")
+            self.assertFalse(result.result is None)
+    def test_no_diagnostics_consent_from_native_config(self):
+        with patch("personal_core.astra_plugin.load",return_value=DEFAULTS),patch("personal_core.astra_plugin.snapshot") as snapshot,Harness(PersonalCorePlugin(),config={"native_profile":True,"diagnostics":"on"}) as h:
+            self.assertEqual(h.call_tool("personal_system_snapshot").json["status"],"disabled")
+            snapshot.assert_not_called()
+
+if __name__=="__main__": unittest.main()

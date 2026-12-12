@@ -22,7 +22,7 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await p.personal_system_snapshot())["metrics"]["sample"])
     async def test_manifest(self):
         m=tomllib.loads(Path("plugin.toml").read_text(encoding="utf-8"))
-        self.assertEqual(m["capabilities"],{"tools":True})
+        self.assertEqual(m["capabilities"],{"tools":True,"actions":True})
         self.assertNotIn("permissions",m)
         self.assertFalse((await PersonalCorePlugin().personal_core_status())["private_memory_access"])
 

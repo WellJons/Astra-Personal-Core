@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.8.0"
+version = "0.9.0"
 description = "Operator-controlled response preferences and local system diagnostics"
 author = "WellJons"
 
@@ -12,3 +12,67 @@ runtimes = ["python"]
 
 [capabilities]
 tools = true
+actions = true
+
+[config]
+schema = """
+{
+  "type": "object",
+  "properties": {
+    "native_profile": {
+      "type": "boolean",
+      "default": false,
+      "title": "Use Astra settings for Personal Core preferences",
+      "description": "When off, use the separate local profile. Does not change Astra's system prompt or grant data access."
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "ru",
+        "en"
+      ],
+      "default": "auto",
+      "title": "Language"
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "neutral",
+        "friendly",
+        "technical"
+      ],
+      "default": "neutral",
+      "title": "Tone"
+    },
+    "detail": {
+      "type": "string",
+      "enum": [
+        "balanced",
+        "concise",
+        "detailed"
+      ],
+      "default": "balanced",
+      "title": "Detail"
+    },
+    "commands": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "single_line"
+      ],
+      "default": "normal",
+      "title": "Command format"
+    },
+    "initiative": {
+      "type": "string",
+      "enum": [
+        "on_request",
+        "suggest"
+      ],
+      "default": "on_request",
+      "title": "Initiative"
+    }
+  }
+}
+"""

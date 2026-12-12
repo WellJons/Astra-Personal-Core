@@ -12,7 +12,7 @@ def manifest_check(path):
         m=tomllib.loads(Path(path).read_text(encoding="utf-8"))
         return (m.get("plugin",{}).get("id")=="astra-personal-core"
                 and m.get("entry",{}).get("args")==["-m","personal_core.astra_plugin"]
-                and m.get("capabilities")=={"tools":True}
+                and m.get("capabilities")=={"tools":True,"actions":True}
                 and not m.get("permissions"))
     except (OSError,ValueError,TypeError):
         return False
