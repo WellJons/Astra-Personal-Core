@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -17,5 +17,11 @@ class DispatchTest(unittest.TestCase):
             self.assertTrue(d.success)
             self.assertEqual(d.json["status"],"disabled")
             self.assertFalse(h.call_tool("personal_core_status").json["local_llm"])
+            catalog=h.call_tool("personal_diagnostic_catalog").json
+            self.assertFalse(catalog["executes"])
+            preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json
+            self.assertFalse(preview["executes"])
+            self.assertEqual(len(preview["preview"]["steps"]),4)
+            self.assertEqual(h.call_tool("personal_diagnostic_preview",name="arbitrary").json["status"],"unknown_scenario")
 
 if __name__=="__main__": unittest.main()
