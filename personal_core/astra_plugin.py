@@ -48,7 +48,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.5.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
+        return {"version":"0.6.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
