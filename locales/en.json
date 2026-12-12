@@ -44,5 +44,7 @@
   "config.desktop_winapp_enabled.title": "Optional Microsoft WinApp CLI reader",
   "config.desktop_winapp_enabled.description": "Use owner-installed winapp.exe on PATH to inspect controls. Values are omitted from model output; names may contain private data. Fallback to built-in UIA. Off by default.",
   "config.desktop_text_enabled.title": "Programmatic focused field text entry",
-  "config.desktop_text_enabled.description": "On explicit request change the exact focused ordinary Edit value through UI Automation. No passwords, commands, Enter or clipboard. Off by default."
+  "config.desktop_text_enabled.description": "On explicit request change the exact focused ordinary Edit value through UI Automation. No passwords, commands, Enter or clipboard. Off by default.",
+  "config.desktop_batch_enabled.title": "Batch actions within one application window",
+  "config.desktop_batch_enabled.description": "On explicit request perform up to ten ordinary UI Automation actions in one foreground window. May change the UI. No global input or automatic replay. Text requires separate opt-in. Off by default."
 }

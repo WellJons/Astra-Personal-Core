@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.6
+- Opt-in bounded desktop UIA batch: up to ten exact named invoke, wait_for or verified literal Edit operations within one foreground window. Re-resolve controls for each step, stop on ambiguity/focus change/failure, no automatic replay.
+- Separate text-entry opt-in is still required. Uses fixed Windows helper, no new mandatory dependencies. Invoke status is not proof of application outcome.
+
 ## 1.0.5
 - Optional Microsoft WinApp CLI accessibility reader (operator installs CLI separately); compact target-window projection with fallback to managed UIA.
 - Explicit focused Edit ValuePattern literal text entry and exact local verification; separate opt-in, no global keyboard injection, no clipboard or submit.

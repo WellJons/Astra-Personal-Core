@@ -107,3 +107,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 1.0.4: address observed live 1.0.3 failures: IME helper filtering, bounded raw accessibility fallback, one-call app+control inspection and native Unicode/text verification guidance. Actual native input/batch availability and Electron RawView behavior are unverified. Window inventory and native restore confirmed on owner's PC; plugin control inspection previously empty.
 
 1.0.5: optional external Microsoft WinApp CLI read-only adapter, focused Unicode ValuePattern entry with exact local verification and separate opt-in. Research links recorded. No global input or generic batch executor. Real Electron provider and WinApp CLI compatibility not yet verified.
+
+1.0.6: implemented opt-in bounded exact-window semantic UIA batches, waits, verified Edit updates, sequential progress reporting, tests and acceptance A25. Managed provider live compatibility unverified; no learned scenario persistence yet.
