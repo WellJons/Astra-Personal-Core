@@ -1,6 +1,6 @@
-# Native Personal Core plugin (0.8.0)
+# Native Personal Core plugin (0.9.0)
 
-Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capability `tools`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
+Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
 This plugin does NOT call another model or the Edward bridge. Astra invokes tools during its normal subscription-backed conversation. It does not declare host permissions, background triggers or a client capability. The operating system still trusts its process; no SDK sandbox is assumed.
 
@@ -42,3 +42,5 @@ Local dashboard and inventory are operator-only; see [dashboard](dashboard.md) a
 The seventh native tool retrieves exactly one operator-approved text handoff by random ID. No directory enumeration or raw memory access. See [handoffs](workspaces-handoff.md).
 
 The eighth native tool, personal_request_app, creates a pending launch request for an already registered alias only. The operator approves in the local UI. No executable paths or arguments accepted from the model. See [apps and projects](apps-projects.md).
+
+In 0.9.0, use the built-in Astra plugin settings for preferences by enabling native_profile. The local profile remains a fallback; the diagnostics opt-in is still local and cannot be changed by this native profile. The native command editor exposes diagnostic_preview_action and local_health_action. See [Astra First](astra-first.md). Prefer the built-in app launcher before requesting the optional Personal Core app launch fallback.
