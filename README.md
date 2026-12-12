@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.2
+- Opt-in, on-request Windows top-level window discovery independent of media sessions; compact app-name filtering, paging, foreground/minimized/cloaked state, PID, executable basename and physical bounds where supported.
+- Native desktop music handoff includes matching window candidates in the same tool call when enabled.
+- Uses Windows APIs without additional dependencies; no automatic clicking, screenshot capture or background window monitoring. Native accessibility actions still perform interaction.
+
 ## 1.0.1
 - Desktop-first music handoff, explicit browser destination, no assumption that a missing media session means a closed application.
 - Prefer the configured exact player for ordinary music commands and reject implausible near-zero media timelines for seeking.

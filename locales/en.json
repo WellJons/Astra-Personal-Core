@@ -38,5 +38,7 @@
   "config.reminder_voice.title": "Speak reminders in Astra voice",
   "config.reminder_voice.description": "Requires local reminders and speech consent. A saved on_reminder_due listener takes precedence. Off by default.",
   "config.update_auto_stage.title": "Automatically prepare verified updates",
-  "config.update_auto_stage.description": "Every six hours, download a newer GitHub bundle and verify it using the locally installed official astra-plugin CLI. Never installs the package; import manually in Astra. Off by default."
+  "config.update_auto_stage.description": "Every six hours, download a newer GitHub bundle and verify it using the locally installed official astra-plugin CLI. Never installs the package; import manually in Astra. Off by default.",
+  "config.desktop_windows_enabled.title": "Discover Windows application windows",
+  "config.desktop_windows_enabled.description": "On request, inspect top-level windows including minimized windows, titles, process names and bounds. Titles may contain private data and are returned to the model on invocation. No background monitoring, screenshots or clicks. Off by default."
 }

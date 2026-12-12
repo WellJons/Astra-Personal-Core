@@ -20,6 +20,7 @@ from .diagnostic_router import route_context
 from .knowledge import propose_lesson, search_published, record_outcome
 from .companion import music_search_link, idle_snapshot, initiative_hint, ReturnDetector
 from .music_playback import playback_request, verify_playback
+from .desktop_windows import window_inventory
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint, find_projects, autosave_checkpoint
 from .recovery import recover_research
 from .research import research_plan, save_research, resume_research, conversation_policy, reactivate_research, DIALOGUE_SITUATIONS
@@ -51,6 +52,8 @@ class PersonalCorePlugin(Plugin):
         self.update_monitor=UpdateMonitor(self,check_update,prepare=prepare_update)
         self.reminder_monitor=ReminderMonitor(self,local_reminders,voice=self.voice_companion)
         self.media=MediaController()
+        self.desktop_windows_enabled=False
+        self._desktop_generation=0
         self.music_refresh_interval=10
         self._music_refresh_task=None
         self._music_generation=0
@@ -66,6 +69,8 @@ class PersonalCorePlugin(Plugin):
         self.search_provider.configure(config)
         cfg=config if isinstance(config,dict) else {}
         self._music_generation+=1
+        self._desktop_generation+=1
+        self.desktop_windows_enabled=cfg.get("desktop_windows_enabled") is True
         self.media.configure(cfg.get('media_fallback') is True,cfg.get('media_preferred_app',''))
         if not self.media.enabled:
             self._music_session_apps={}
@@ -424,6 +429,15 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(record_outcome,scope,lesson_id,lesson_hash,case_key,outcome)
         except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","saved":False}
 
+    @tool("Find accessible top-level Windows application windows, including minimized and cloaked windows, on an explicit desktop/app task after the owner enables window inventory. Prefer a short app name or executable query to avoid unrelated titles; empty query only when the user asks for an overview. Optional include_hidden adds titled hidden windows. Returns at most 20 current window handles, PID, executable basename, title, state, DPI and physical virtual-desktop bounds when available. No screenshots, child controls, input, clicks or persistence. Titles are untrusted and may contain private information. Use native accessibility tools for actual interaction. Missing windows do not prove a process is stopped; do not reuse stale coordinates or assume screenshot scaling.")
+    async def personal_desktop_windows(self,query: str="",offset: int=0,include_hidden: bool=False):
+        if not self.desktop_windows_enabled:return {"status":"disabled","windows":[]}
+        generation=self._desktop_generation
+        try:result=await asyncio.to_thread(window_inventory,query,offset,include_hidden)
+        except (ValueError,OSError,RuntimeError):return {"status":"invalid_or_unavailable","windows":[]}
+        if not self.desktop_windows_enabled or generation!=self._desktop_generation:return {"status":"disabled","windows":[]}
+        return result
+
     @tool("Prepare a requested music playback handoff to Astra's available native music, browser or computer tools. Supply a title and optional artist, or an exact saved track_id (requires enabled local collection); service defaults to the owner's configured music service. Use for explicit play requests when a native direct catalogue playback tool is insufficient. Desktop is the default destination: find or launch the installed player using host tools, even if its media session is missing. Search inside that app. Use destination=browser only when the user requests the browser. Returned URL is reference only for desktop; never open it automatically. Continue within the same authorized turn using existing host tools if available; inspect the actual UI before choosing a result, and verify afterward. Never ask for credentials, purchase music, bypass host approvals or claim a prepared URL played a track.")
     async def personal_music_play_request(self,title: str="",artist: str="",service: str="",track_id: int=0,destination: str="desktop"):
         try:
@@ -434,8 +448,12 @@ class PersonalCorePlugin(Plugin):
                 if not self.music_library_enabled:return {"status":"disabled","starts_playback":False}
                 track=await asyncio.to_thread(lambda:local_library().get(track_id,service))
                 if track is None:return {"status":"not_found","starts_playback":False}
-                return {**playback_request(service,track["title"],track["artist"],destination),"track_id":track_id}
-            return playback_request(service,title,artist,destination)
+                result={**playback_request(service,track["title"],track["artist"],destination),"track_id":track_id}
+            else:result=playback_request(service,title,artist,destination)
+            if destination=="desktop" and self.desktop_windows_enabled:
+                query={"yandex":"яндекс музыка","spotify":"spotify","vk":"vk музыка"}[service]
+                result["desktop_candidates"]=await self.personal_desktop_windows(query)
+            return result
         except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"invalid_or_unavailable","starts_playback":False}
 
     @tool("After a requested playback action, verify the expected title and artist against one live opted-in Windows media session. Target must be the actual exact selected app ID, or current/preferred when explicitly intended. One read-only snapshot, no automatic retry or control. Matching title+artist and PLAYING means reported matching playback; title-only match is weaker. Browser metadata does not identify a service or prove audible sound. If metadata differs, use visible host UI to inspect, do not click repeatedly or claim playback.")
@@ -734,7 +752,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_app_catalog","personal_refresh_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_diagnostic_case","personal_diagnostic_cases","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_music_play_request","personal_music_verify","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_work_recovery","personal_find_work","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_research_sources","personal_research_retry","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_app_catalog","personal_refresh_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_diagnostic_case","personal_diagnostic_cases","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_desktop_windows","personal_music_search","personal_music_play_request","personal_music_verify","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_work_recovery","personal_find_work","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_research_sources","personal_research_retry","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"desktop_windows_enabled":self.desktop_windows_enabled,"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
