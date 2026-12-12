@@ -3,6 +3,7 @@ from unittest.mock import patch
 from astra_plugin_sdk.testing import Harness
 from personal_core.astra_plugin import PersonalCorePlugin
 from personal_core.profile import DEFAULTS
+from personal_core import __version__
 
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
@@ -59,7 +60,7 @@ class DispatchTest(unittest.TestCase):
                 self.assertEqual(h.call_tool("personal_research_resume",alias="research-demo").json["status"],"unavailable")
             with patch("personal_core.astra_plugin.check_update",return_value={"status":"update_available","installed":False}) as check:
                 self.assertEqual(h.call_tool("personal_check_update").json["status"],"update_available")
-                check.assert_called_once_with("0.19.0")
+                check.assert_called_once_with(__version__)
             self.assertEqual(h.call_tool("personal_media_sessions").json["status"],"disabled")
             self.assertEqual(h.call_tool("personal_media_control",app_id="current",command="pause").json["status"],"disabled")
             with patch("personal_core.astra_plugin.suggest_continuation",return_value={"status":"ok","candidates":[{"alias":"demo","revision":2}]}) as propose:
