@@ -19,7 +19,7 @@ from .checkpoints import available_projects, read_checkpoint, save_checkpoint, f
 from .recovery import recover_research
 from .research import research_plan, save_research, resume_research, conversation_policy
 from .return_monitor import ReturnMonitor, monitor_config
-from .updates import check_update
+from .updates import check_update, prepare_update
 from .update_monitor import UpdateMonitor
 from .media import MediaController, OPERATIONS, PARAMETER_OPERATIONS
 from .music_library import MusicLibrary, local_library, SERVICES
@@ -40,7 +40,7 @@ class PersonalCorePlugin(Plugin):
         self.return_detector=ReturnDetector()
         self.voice_companion=VoiceCompanion(self)
         self.return_monitor=ReturnMonitor(self, idle_snapshot,voice=self.voice_companion)
-        self.update_monitor=UpdateMonitor(self,check_update)
+        self.update_monitor=UpdateMonitor(self,check_update,prepare=prepare_update)
         self.reminder_monitor=ReminderMonitor(self,local_reminders,voice=self.voice_companion)
         self.media=MediaController()
         self.music_refresh_interval=10
@@ -67,7 +67,7 @@ class PersonalCorePlugin(Plugin):
         self.continuation_days=int(cfg.get('continuation_days','90')) if str(cfg.get('continuation_days','90')) in ('14','30','90','180') else 90
         await self.voice_companion.configure(config)
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
-        self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
+        self.update_monitor.configure(cfg.get('update_notifications') is True,auto_stage=cfg.get('update_auto_stage') is True)
         self.reminder_monitor.configure(cfg.get('reminders_enabled') is True,voice_enabled=self.voice_companion.reminder_enabled)
         if self._music_refresh_task is not None:
             await self._refresh_music_snapshot()
@@ -434,9 +434,11 @@ class PersonalCorePlugin(Plugin):
         try: return await asyncio.to_thread(resume_research,alias)
         except (ValueError,OSError,RuntimeError): return {"status":"unavailable"}
 
-    @tool("Check for a newer stable Personal Core local-import release on its fixed public GitHub repository. Call when the user asks about updates. Sends no user query or credentials, does not download, install, or modify Astra. Return the actual status and link, not a claim that an update was installed.")
+    @tool("Check for a newer stable Personal Core local-import release on its fixed public GitHub repository. Call when the user asks about updates. Sends no user query or credentials. This call does not download or install; reports independently configured automatic preparation status and the release link. Only the owner can import a verified package using Astra UI.")
     async def personal_check_update(self):
-        return await asyncio.to_thread(check_update,__version__)
+        result=await asyncio.to_thread(check_update,__version__)
+        result["automatic_preparation"]=self.update_monitor.status()
+        return result
 
     @action("Personal Core: check GitHub update", ai_available=False)
     async def check_update_action(self,**_):

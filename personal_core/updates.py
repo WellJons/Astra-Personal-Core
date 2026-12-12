@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 from pathlib import Path
-from zipfile import ZipFile
+from zipfile import ZipFile, BadZipFile
 from . import __version__
 from .profile import config_dir
 
@@ -86,36 +86,60 @@ def verify_manifest(bundle,version):
         m=tomllib.loads(z.read(entry).decode("utf-8"))
     if m.get("plugin",{}).get("id")!="astra-personal-core" or m["plugin"].get("version")!=version:
         raise UpdateError("Unexpected identity or version")
-    if set(m.get("permissions",{}))-{"fire_trigger"} or m.get("entry",{}).get("args")!=["-m","src.personal_core.astra_plugin"]:
+    if set(m.get("permissions",{}))-{"fire_trigger","speak"} or m.get("entry",{}).get("args")!=["-m","src.personal_core.astra_plugin"] or m.get("entry",{}).get("command")!="python" or set(m.get("capabilities",{}))-{"tools","actions","triggers","web_search","music_provider"}:
         raise UpdateError("New permissions or unexpected entrypoint; manual review required")
 
-def stage_update(installed,verifier="astra-plugin"):
+def verify_folder(folder,version,name,assets,exe):
+    for filename,asset in assets.items():
+        path=folder/filename
+        if not path.is_file() or path.is_symlink() or path.stat().st_size!=asset["size"]:
+            raise UpdateError("Staged asset missing or changed")
+        verify_bytes(path.read_bytes(),asset)
+    bundle=folder/name
+    records=(folder/"SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
+    expected=assets[name]["digest"][7:]
+    if len(records)!=1 or not re.fullmatch(expected+r"\s+\*?"+re.escape(name),records[0],re.I):
+        raise UpdateError("Checksum record mismatch")
+    verify_manifest(bundle,version)
+    try:
+        result=subprocess.run([exe,"verify",str(bundle)],capture_output=True,stdin=subprocess.DEVNULL,timeout=60,shell=False)
+    except (OSError,subprocess.TimeoutExpired) as exc:raise UpdateError("Official verifier unavailable") from exc
+    if result.returncode:raise UpdateError("Official verification failed")
+
+def stage_update(installed,verifier="astra-plugin",*,expected_version=None,reuse_existing=False):
     version,name,assets=latest()
-    if version_tuple(version)<=version_tuple(installed): return {"status":"no_newer_release","installed":False}
+    if expected_version is not None and version!=expected_version:
+        return {"status":"release_changed","installed":False}
+    if version_tuple(version)<=version_tuple(installed):return {"status":"no_newer_release","installed":False}
     exe=shutil.which(verifier)
-    if not exe: raise UpdateError("Trusted official astra-plugin CLI is required")
-    root=config_dir()/"updates";root.mkdir(parents=True,exist_ok=True)
+    if not exe:raise UpdateError("Trusted official astra-plugin CLI is required")
+    root=config_dir()/"updates"
+    if root.is_symlink():raise UpdateError("Unexpected update directory")
+    root.mkdir(parents=True,exist_ok=True)
     dest=root/version
-    if dest.exists() or dest.is_symlink(): raise UpdateError("Version already staged; review existing file")
+    if dest.exists() or dest.is_symlink():
+        if not reuse_existing or dest.is_symlink() or not dest.is_dir():
+            raise UpdateError("Version already staged; review existing file")
+        verify_folder(dest,version,name,assets,exe)
+        return {"status":"already_staged","version":version,"bundle":str(dest/name),"installed":False}
     with tempfile.TemporaryDirectory(prefix="pending-",dir=root) as tmp:
         folder=Path(tmp)/"verified";folder.mkdir()
         for filename,asset in assets.items():
             data=fetch_bytes(asset["url"],asset["size"])
             verify_bytes(data,asset)
             (folder/filename).write_bytes(data)
-        bundle=folder/name
-        records=(folder/"SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
-        expected=assets[name]["digest"][7:]
-        if len(records)!=1 or not re.fullmatch(expected+r"\s+\*?"+re.escape(name),records[0],re.I):
-            raise UpdateError("Checksum record mismatch")
-        verify_manifest(bundle,version)
-        try:
-            result=subprocess.run([exe,"verify",str(bundle)],capture_output=True,stdin=subprocess.DEVNULL,timeout=60,shell=False)
-        except (OSError,subprocess.TimeoutExpired) as exc: raise UpdateError("Official verifier unavailable") from exc
-        if result.returncode: raise UpdateError("Official verification failed")
-        if dest.exists() or dest.is_symlink(): raise UpdateError("Concurrent staging")
+        verify_folder(folder,version,name,assets,exe)
+        if dest.exists() or dest.is_symlink():raise UpdateError("Concurrent staging")
         folder.rename(dest)
     return {"status":"downloaded_verified","version":version,"bundle":str(dest/name),"installed":False}
+
+def prepare_update(installed,version):
+    """Fixed repository and trusted local CLI only; never import or execute a bundle."""
+    if not shutil.which("astra-plugin"):
+        return {"status":"verifier_missing","installed":False}
+    try:return stage_update(installed,expected_version=version,reuse_existing=True)
+    except (OSError,ValueError,TypeError,KeyError,RuntimeError,BadZipFile):
+        return {"status":"verification_or_download_failed","installed":False}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -125,7 +149,7 @@ def main():
     args=parser.parse_args()
     try:
         result=stage_update(args.installed,args.verifier) if args.download else check_update(args.installed)
-    except (OSError,ValueError,TypeError,KeyError,RuntimeError) as exc:
+    except (OSError,ValueError,TypeError,KeyError,RuntimeError,BadZipFile) as exc:
         result={"status":"unavailable","message":str(exc) if isinstance(exc,UpdateError) else "Update failed","installed":False}
     print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__": main()

@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.38.0"
+version = "0.39.0"
 description = "Personalized native conversation preferences, project continuity, local diagnostics, reminders and Windows media sessions"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -108,6 +108,12 @@ schema = """
       "default": false,
       "title": "$config.update_notifications.title",
       "description": "$config.update_notifications.description"
+    },
+    "update_auto_stage": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.update_auto_stage.title",
+      "description": "$config.update_auto_stage.description"
     },
     "reminders_enabled": {
       "type": "boolean",

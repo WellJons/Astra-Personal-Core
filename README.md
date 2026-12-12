@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.39.0
+- Optional automatic preparation of newer GitHub releases without a saved command or SSH: checks metadata, downloads and verifies through the locally installed official CLI. Existing verified files can be reused after revalidation. Manual Astra import still required.
+- Fixed outdated updater permission allowlist to accept existing native speech permission; rejects unexpected capabilities/entrypoint. No new permission IDs.
+
 ## 0.38.0
 - Added a read-only proactive brief combining active project/research checkpoints, pending and uncertain reminders, and evidence-backed routine suggestions.
 - Astra is guided to consult it only when the user asks to continue/what needs attention and no single target is clear; named projects use direct resolution, and casual chat is not interrupted.

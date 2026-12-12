@@ -36,5 +36,7 @@
   "config.continuation_days.description": "How far back to show saved unfinished projects: 14, 30, 90 or 180 days.",
   "music.windows_media.name": "Windows media sessions",
   "config.reminder_voice.title": "Speak reminders in Astra voice",
-  "config.reminder_voice.description": "Requires local reminders and speech consent. A saved on_reminder_due listener takes precedence. Off by default."
+  "config.reminder_voice.description": "Requires local reminders and speech consent. A saved on_reminder_due listener takes precedence. Off by default.",
+  "config.update_auto_stage.title": "Automatically prepare verified updates",
+  "config.update_auto_stage.description": "Every six hours, download a newer GitHub bundle and verify it using the locally installed official astra-plugin CLI. Never installs the package; import manually in Astra. Off by default."
 }
