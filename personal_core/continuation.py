@@ -29,7 +29,7 @@ def candidate(row):
         kind="research"
         next_step=progress["pending"]
         summary=progress["findings"]
-        extra={"goal":progress["goal"],"sources":progress["sources"]}
+        extra={"goal":progress["goal"],"findings":progress["findings"],"sources":progress["sources"]}
     elif state=="active":
         next_step=row["next_step"]
         summary=row["summary"]
