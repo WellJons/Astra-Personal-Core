@@ -18,6 +18,7 @@ from .return_monitor import ReturnMonitor, monitor_config
 from .updates import check_update
 from .update_monitor import UpdateMonitor
 from .media import MediaController
+from .continuation import suggest_continuation, record_feedback
 from . import __version__
 
 class PersonalCorePlugin(Plugin):
@@ -250,9 +251,23 @@ class PersonalCorePlugin(Plugin):
     async def personal_media_control(self, app_id: str, command: str):
         return await self.media.control(app_id,command)
 
+    @tool("Offer up to three recent unfinished owner-enabled projects when the user requests continuing or wants a useful next step. Excludes paused, completed, snoozed and dismissed revisions, quota blocks and old records. Use existing research resume or project resume after the user chooses. Never start or resume commands automatically. Preserve native warmth; no forced follow-up.")
+    async def personal_continuation(self):
+        try: return await asyncio.to_thread(suggest_continuation)
+        except (ValueError,OSError,RuntimeError): return {"status":"unavailable","candidates":[]}
+
+    @tool("Record the user's explicit decision about a continuation suggestion. Use its alias and exact revision. Decision snooze_1h, snooze_24h, snooze_7d, dismiss or restore. Never infer rejection or snooze without the user requesting it. Does not change the underlying project or execute work.")
+    async def personal_continuation_feedback(self, alias: str, revision: int, decision: str):
+        try: return await asyncio.to_thread(record_feedback,alias,revision,decision)
+        except (ValueError,OSError,RuntimeError): return {"status":"invalid_or_unavailable","saved":False}
+
+    @action("Personal Core: suggest unfinished work", ai_available=False)
+    async def continuation_action(self,**_):
+        return await self.personal_continuation()
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

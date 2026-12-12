@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -62,6 +62,12 @@ class DispatchTest(unittest.TestCase):
                 check.assert_called_once_with("0.19.0")
             self.assertEqual(h.call_tool("personal_media_sessions").json["status"],"disabled")
             self.assertEqual(h.call_tool("personal_media_control",app_id="current",command="pause").json["status"],"disabled")
+            with patch("personal_core.astra_plugin.suggest_continuation",return_value={"status":"ok","candidates":[{"alias":"demo","revision":2}]}) as propose:
+                self.assertEqual(h.call_tool("personal_continuation").json["candidates"][0]["alias"],"demo")
+                propose.assert_called_once_with()
+            with patch("personal_core.astra_plugin.record_feedback",return_value={"status":"saved","saved":True}) as feedback:
+                self.assertTrue(h.call_tool("personal_continuation_feedback",alias="demo",revision=2,decision="snooze_24h").json["saved"])
+                feedback.assert_called_once_with("demo",2,"snooze_24h")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

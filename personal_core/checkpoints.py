@@ -35,6 +35,9 @@ class Checkpoints:
                 summary TEXT NOT NULL, next_step TEXT NOT NULL, blockers TEXT NOT NULL,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY(alias,revision));
+            CREATE TABLE IF NOT EXISTS continuation_feedback(
+                alias TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+                decision TEXT NOT NULL, until_at TEXT);
             """)
     def register(self,alias,title,*,confirmed=False):
         if not confirmed: raise PermissionError("Owner consent required")
@@ -81,6 +84,7 @@ class Checkpoints:
             revision=expected_revision+1
             db.execute("INSERT INTO checkpoint_history(alias,revision,state,summary,next_step,blockers) VALUES(?,?,?,?,?,?)",(alias,revision,state,summary,next_step,blockers))
             db.execute("UPDATE checkpoint_projects SET revision=? WHERE alias=?",(revision,alias))
+            db.execute("DELETE FROM continuation_feedback WHERE alias=?",(alias,))
             db.execute("DELETE FROM checkpoint_history WHERE alias=? AND revision<=?",(alias,revision-HISTORY))
         return {"status":"saved","saved":True,"alias":alias,"revision":revision}
     def history_local(self,alias):
@@ -91,6 +95,7 @@ class Checkpoints:
         alias_check(alias)
         if not confirmed: raise PermissionError("Owner consent required")
         with self.store.connect() as db:
+            db.execute("DELETE FROM continuation_feedback WHERE alias=?",(alias,))
             db.execute("DELETE FROM checkpoint_history WHERE alias=?",(alias,))
             return db.execute("DELETE FROM checkpoint_projects WHERE alias=?",(alias,)).rowcount==1
 
