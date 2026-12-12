@@ -37,7 +37,7 @@ class PersonalCorePlugin(Plugin):
             prefs[key]=value
         self.native_profile=prefs
 
-    @trigger("$trigger.returned.title")
+    @trigger("Return after inactivity")
     def on_user_return(self):
         pass
 
