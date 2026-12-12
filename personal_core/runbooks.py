@@ -35,15 +35,14 @@ def plan(name):
 
 def remote_command(name):
     # Fixed command constants only; no host/user-controlled interpolation.
-    script=remote_command(name)
-    return script
+    script="; ".join("printf '\\n[STEP "+s.name+"]\\n'; "+s.command+"; rc=$?; printf '\\n[EXIT "+s.name+" %s]\\n' \"$rc\"; if [ \"$rc\" -ne 0 ]; then failed=1; fi" for s in steps(name))
+    return "failed=0; "+script+"; exit \"$failed\""
 
 def invocation(name,alias):
     if not isinstance(alias,str) or not ALIAS.fullmatch(alias):
         raise ValueError("Use a trusted SSH config alias")
     # Commands are constants, never interpolated from model/user inputs.
-    script="; ".join("printf '\\n[STEP "+s.name+"]\\n'; "+s.command+"; rc=$?; printf '\\n[EXIT "+s.name+" %s]\\n' \"$rc\"; if [ \"$rc\" -ne 0 ]; then failed=1; fi" for s in steps(name))
-    script="failed=0; "+script+"; exit \"$failed\""
+    script=remote_command(name)
     return ["ssh","-T","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=8","-o","ClearAllForwardings=yes","-o","ForwardAgent=no","-o","ForwardX11=no",alias,script]
 
 def execute(name,alias,*,confirmed=False):
