@@ -83,4 +83,18 @@ class ReminderMonitorTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.counts()["fired"],1)
         self.host.fire_trigger.assert_awaited_once()
 
+    async def test_recurring_delivery_and_no_duplicate(self):
+        self.monitor.enabled=True;self.monitor.listening=True
+        t=self.now+timedelta(minutes=2)
+        await self.monitor.tick(0,now=t)
+        item=self.store.add("work","Daily",(t+timedelta(minutes=1)).isoformat(),now=t,recurrence="daily")
+        due=t+timedelta(minutes=2)
+        self.assertTrue(await self.monitor.tick(0,now=due))
+        self.assertFalse(await self.monitor.tick(0,now=due))
+        self.assertTrue(await self.monitor.tick(0,now=due+timedelta(days=1)))
+        self.assertEqual(self.host.fire_trigger.await_count,3)
+        row=self.store.list("work")["reminders"][0]
+        self.assertEqual(row["id"],item["id"])
+        self.assertEqual(row["last_outcome"],"fired")
+
 if __name__=="__main__":unittest.main()

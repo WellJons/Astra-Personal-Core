@@ -1,4 +1,4 @@
-# Local one-time reminders (0.31.0)
+# Local one-time and recurring reminders (0.36.0)
 
 Personal Core can store one-time reminders in the local `core.sqlite3` database and deliver them through an owner-configured native Astra command.
 
@@ -26,6 +26,10 @@ Allowed scopes are personal, work, development and gaming. Titles are limited to
 - Delivery is attempted once. If the host call fails or is interrupted, the state becomes `uncertain` and is never automatically retried, avoiding duplicate notifications.
 - If Astra is unavailable before delivery begins, the reminder remains pending.
 - If the monitor is cancelled while SQLite is claiming a due reminder, it waits for that local claim to finish and releases the claim before cancellation completes. This prevents a listener toggle from stranding a reminder until Astra restarts.
-- No chat message is sent, no command is executed, no recurrence is created, and no background model call is made.
+- No chat message is sent, no command is executed, no background model call is made.
 
-This is a reminder/notification building block, not a general autonomous task runner. Recurring schedules and exact parity with the disabled Auto Assistant plugin remain outside this increment.
+This is a reminder/notification building block, not a general autonomous task runner. Exact parity with the disabled Auto Assistant plugin remains unverified.
+
+## Recurring reminders
+
+personal_reminder_repeat(scope,title,due_at,recurrence) accepts daily or weekly. A recurrence preserves the explicit offset supplied in the first occurrence, not a geographical time zone or daylight-saving changes. The same reminder ID identifies the entire series; cancel it with the existing cancel tool. A notification already in flight may still arrive, but no later occurrences will be scheduled. Each completed or uncertain delivery advances atomically to the next future occurrence; the prior occurrence is never retried. Series more than 24 hours overdue skip directly to the next future occurrence, rather than generating a backlog. The list includes next due time, last outcome, last due time and skipped count. Older databases migrate additively. The original trigger fields and permission are unchanged. No general task execution, monthly schedules or live desktop acceptance is claimed.

@@ -94,13 +94,13 @@ class ReminderMonitor:
         try:
             await self.host.fire_trigger("on_reminder_due", payload)
         except asyncio.CancelledError:
-            await asyncio.to_thread(store.finish, item["id"], "uncertain", current)
+            await asyncio.to_thread(store.finish, item["id"], "uncertain", current, expected_due=item["due_at_utc"])
             raise
         except Exception:
-            await asyncio.to_thread(store.finish, item["id"], "uncertain", current)
+            await asyncio.to_thread(store.finish, item["id"], "uncertain", current, expected_due=item["due_at_utc"])
             self.last_outcome = "trigger_failed_no_retry"
             return False
-        await asyncio.to_thread(store.finish, item["id"], "fired", current)
+        await asyncio.to_thread(store.finish, item["id"], "fired", current, expected_due=item["due_at_utc"])
         self.last_outcome = "trigger_sent"
         return True
 
@@ -121,7 +121,9 @@ class ReminderMonitor:
             "monitoring": self.eligible() and self.task is not None and not self.task.done(),
             "last_outcome": self.last_outcome,
             "interval_seconds": self.interval,
-            "one_time_only": True,
+            "one_time_only": False,
+            "recurrences": ["daily","weekly"],
+            "fixed_offset": True,
             "auto_send_chat": False,
             "auto_execute": False,
         }

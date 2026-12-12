@@ -1,4 +1,5 @@
 import tempfile
+import sqlite3
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -70,6 +71,60 @@ class ReminderStoreTest(unittest.TestCase):
         states = {x["title"]: x["state"] for x in self.store.list("work")["reminders"]}
         self.assertEqual(states["Missed"], "missed")
         self.assertEqual(states["Old"], "uncertain")
+
+    def test_existing_database_migration(self):
+        path=self.store.path.with_name("old.sqlite3")
+        with sqlite3.connect(path) as db:
+            db.execute("""CREATE TABLE reminders(id TEXT PRIMARY KEY,scope TEXT NOT NULL,title TEXT NOT NULL,
+                due_at_utc TEXT NOT NULL,due_at_display TEXT NOT NULL,state TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,dispatched_at TEXT)""")
+            db.execute("INSERT INTO reminders(id,scope,title,due_at_utc,due_at_display,state) VALUES(?,?,?,?,?,'pending')",
+                       ("a"*32,"work","Old",self.due(),self.due()))
+        old=ReminderStore(path)
+        self.assertEqual(old.list("work")["reminders"][0]["recurrence"],"none")
+        self.assertEqual(ReminderStore(path).list("work")["reminders"][0]["title"],"Old")
+
+    def test_repeat_advances_at_fixed_offset_and_reopens(self):
+        due=(self.now+timedelta(minutes=1)).astimezone(timezone(timedelta(hours=7))).isoformat()
+        item=self.store.add("work","Daily",due,now=self.now,recurrence="daily")
+        t=self.now+timedelta(minutes=2)
+        claimed=self.store.claim_due(t)
+        self.assertTrue(self.store.finish(item["id"],"fired",t,expected_due=claimed["due_at_utc"]))
+        reopened=ReminderStore(self.store.path)
+        row=reopened.list("work")["reminders"][0]
+        self.assertEqual(row["due_at"],"2026-12-13T16:01:00+07:00")
+        self.assertEqual(row["last_outcome"],"fired")
+        self.assertIsNone(reopened.claim_due(t))
+        next_item=reopened.claim_due(t+timedelta(days=1))
+        self.assertFalse(reopened.finish(item["id"],"fired",t+timedelta(days=1),expected_due=claimed["due_at_utc"]))
+        self.assertTrue(reopened.finish(item["id"],"uncertain",t+timedelta(days=1),expected_due=next_item["due_at_utc"]))
+        self.assertEqual(reopened.list("work")["reminders"][0]["last_outcome"],"uncertain")
+
+    def test_stale_series_skips_and_cancel_during_delivery(self):
+        item=self.store.add("work","Weekly",self.due(60),now=self.now,recurrence="weekly")
+        later=self.now+timedelta(days=30)
+        self.assertEqual(self.store.expire_stale(later),1)
+        row=self.store.list("work")["reminders"][0]
+        self.assertEqual(row["skipped_occurrences"],5)
+        self.assertEqual(row["last_outcome"],"missed")
+        self.assertIsNone(self.store.claim_due(later))
+        future=self.now+timedelta(days=35,minutes=2)
+        self.assertEqual(self.store.claim_due(future)["id"],item["id"])
+        result=self.store.cancel("work",item["id"])
+        self.assertTrue(result["cancelled"])
+        self.assertTrue(result["in_flight_may_deliver"])
+        self.assertFalse(self.store.finish(item["id"],"fired",future))
+        self.assertEqual(self.store.list("work")["reminders"],[])
+
+    def test_restart_skips_uncertain_occurrence(self):
+        item=self.store.add("work","Daily",self.due(60),now=self.now,recurrence="daily")
+        t=self.now+timedelta(minutes=2)
+        self.store.claim_due(t)
+        reopened=ReminderStore(self.store.path)
+        self.assertEqual(reopened.recover_inflight(t),1)
+        self.assertIsNone(reopened.claim_due(t))
+        self.assertEqual(reopened.list("work")["reminders"][0]["last_outcome"],"uncertain")
+        self.assertEqual(reopened.claim_due(t+timedelta(days=1))["id"],item["id"])
 
 
 if __name__ == "__main__":

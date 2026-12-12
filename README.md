@@ -2,6 +2,9 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.36.0
+- Persistent daily and weekly reminders with fixed-offset scheduling, automatic advancement, stale-occurrence skipping, series cancellation and backwards-compatible SQLite migration. Reuses the existing opt-in native reminder trigger; no new permissions.
+
 ## 0.35.0
 - Resolve explicitly named projects by alias/title even outside the suggestion horizon; ambiguous names return matching labels, and blocked/paused/done states remain intact.
 - Routine suggestions avoid duplicates covered by draft or approved skills and support persistent explicit snooze/dismiss/restore feedback.
