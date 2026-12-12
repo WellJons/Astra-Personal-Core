@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.30.0
+- Exposed fixed Linux SSH runbooks as one composite remote command for the native SSH connector. This reduces separate command calls while preserving target selection and the connector's normal approval; preview does not execute.
+- Dialogue guidance now directs Astra to use evidence-backed initiative suggestions for genuine recurring workflows and batch fixed read-only SSH checks when relevant.
+
 ## 0.29.0
 - Approved diagnostic skill runs now populate minimal local task-audit records (tool, outcome, skill/run reference; no raw output), enabling the existing initiative engine to detect repeated successful checks across multiple days.
 - New model-facing `personal_initiative_suggestions` reads that local history and returns evidence-backed routine proposals only; no automatic execution or scheduling.
