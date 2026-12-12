@@ -84,6 +84,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private')" == true ]] || { echo 'Repository must remain private'; exit 1; }
           cd dist
           mapfile -t bundles < <(find . -maxdepth 1 -type f -name '*.astraplugin' -printf '%f\n')
           [[ "${#bundles[@]}" == 1 ]]
