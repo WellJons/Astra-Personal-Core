@@ -8,7 +8,7 @@ from personal_core import __version__
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value=DEFAULTS|{"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -48,6 +48,15 @@ class DispatchTest(unittest.TestCase):
             self.assertEqual(h.call_tool("personal_music_search",service="other",query="test").json["status"],"invalid_request")
             with patch("personal_core.astra_plugin.available_projects",return_value=[{"alias":"demo"}]):
                 self.assertEqual(h.call_tool("personal_project_list").json["projects"][0]["alias"],"demo")
+            with patch("personal_core.astra_plugin.find_projects",return_value={"status":"ok","projects":[]}) as find:
+                self.assertEqual(h.call_tool("personal_project_find",query="Demo").json["status"],"ok")
+                find.assert_called_once_with("Demo")
+            with patch("personal_core.astra_plugin.autosave_checkpoint",return_value={"status":"autosave_disabled","saved":False}) as save:
+                self.assertFalse(h.call_tool("personal_project_autosave",alias="demo",expected_revision=0,summary="Milestone",next_step="Next").json["saved"])
+                save.assert_called_once_with("demo",0,"Milestone","Next","")
+            with patch("personal_core.astra_plugin.recover_research",return_value={"status":"ok","network_called":False}) as recover:
+                self.assertFalse(h.call_tool("personal_research_recovery",alias="research-demo").json["network_called"])
+                recover.assert_called_once_with("research-demo")
             with patch("personal_core.astra_plugin.read_checkpoint",return_value={"status":"unavailable"}) as read:
                 self.assertEqual(h.call_tool("personal_project_resume",alias="demo").json["status"],"unavailable")
                 read.assert_called_once_with("demo")

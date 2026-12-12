@@ -10,3 +10,6 @@ py -3.12 -m personal_core.checkpoints disable demo --confirm
 ```
 
 Use a chosen non-sensitive alias. Native tools list enabled projects, read their latest checkpoint, and save a new one with the exact current revision. On conflict read again and ask the user before replacing changed content. Up to 20 revisions per project; older entries are removed. A checkpoint records the supplied account of progress, not independent verification. Never run the saved next step without appropriate authorization. Native persona stays unchanged.
+
+## 0.27.0
+Optional project milestone autosave requires separate local consent via dashboard or `py -3.12 -m personal_core.checkpoints autosave-on demo --confirm`. Existing projects default off. Disable project access to revoke autosave; reenabling access does not restore it. The model must call the tool during authorized work; there is no chat capture or background save. Identical milestones do not create a revision. Paused/blocked/done and research require explicit checkpoint saves. Use autosave-off to revoke. Project search matches aliases and titles, including paused and old records, only for enabled projects. Research recovery returns a consistent snapshot of a selected checkpoint and saved query index without network calls; pending/uncertain requests are never automatically repeated.

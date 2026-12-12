@@ -305,16 +305,16 @@ def launch(db_path):
     guard(refresh_knowledge)()
     ct=tab("Контекст проектов")
     cp=local_checkpoints()
-    ctree=ttk.Treeview(ct,columns=("alias","title","access","revision"),show="headings",selectmode="browse",height=7)
-    for key,label in (("alias","Псевдоним"),("title","Название"),("access","Доступ"),("revision","Версия")):
+    ctree=ttk.Treeview(ct,columns=("alias","title","access","revision","autosave"),show="headings",selectmode="browse",height=7)
+    for key,label in (("alias","Псевдоним"),("title","Название"),("access","Доступ"),("revision","Версия"),("autosave","Автосохранение")):
         ctree.heading(key,text=label)
-    ctree.column("alias",width=120); ctree.column("title",width=300); ctree.column("access",width=70); ctree.column("revision",width=70)
+    ctree.column("alias",width=120); ctree.column("title",width=300); ctree.column("access",width=70); ctree.column("revision",width=70); ctree.column("autosave",width=110)
     ctree.pack(fill="both",expand=True)
     ctext=tk.Text(ct,height=9,wrap="word",state="disabled"); ctext.pack(fill="both",expand=True,pady=8)
     def refresh_cp():
         ctree.delete(*ctree.get_children())
         ctext.configure(state="normal"); ctext.delete("1.0","end"); ctext.configure(state="disabled")
-        for r in cp.list_local(): ctree.insert("","end",iid=r["alias"],values=(r["alias"],r["title"],"Да" if r["enabled"] else "Нет",r["revision"]))
+        for r in cp.list_local(): ctree.insert("","end",iid=r["alias"],values=(r["alias"],r["title"],"Да" if r["enabled"] else "Нет",r["revision"],"Да" if r["autosave"] else "Нет"))
     def cp_selection():
         ids=ctree.selection()
         if not ids: raise ValueError("Выбери проект")
@@ -346,6 +346,10 @@ def launch(db_path):
         alias=cp_selection()
         if messagebox.askyesno("Доступ к контексту",("Разрешить доступ к несекретным записям?" if enabled else "Отключить дальнейший доступ?"),parent=root):
             cp.set_enabled(alias,enabled,confirmed=True); refresh_cp()
+    def cp_autosave(enabled):
+        alias=cp_selection()
+        if messagebox.askyesno("Автосохранение",("Разрешить Астре сохранять несекретные итоги текущей работы по этому проекту без отдельной просьбы? Не записывает историю чата." if enabled else "Отключить автосохранение этого проекта?"),parent=root):
+            cp.set_autosave(alias,enabled,confirmed=True); refresh_cp()
     def cp_remove():
         alias=cp_selection()
         if messagebox.askyesno("Удалить","Удалить локальную историю этого проекта?",parent=root):
@@ -354,7 +358,10 @@ def launch(db_path):
     cb=ttk.Frame(ct); cb.pack(fill="x")
     for label,fn in (("Добавить",cp_add),("Обновить",refresh_cp),("Журнал поиска",cp_journal),("Разрешить",lambda:cp_toggle(True)),("Отключить",lambda:cp_toggle(False)),("Удалить",cp_remove)):
         ttk.Button(cb,text=label,command=guard(fn)).pack(side="left",padx=3)
-    ttk.Label(ct,text="Только явно сохранённые краткие записи; исходные файлы не читаются.").pack(anchor="w",pady=6)
+    ab=ttk.Frame(ct); ab.pack(fill="x")
+    ttk.Button(ab,text="Автосохранение вкл.",command=guard(lambda:cp_autosave(True))).pack(side="left",padx=3)
+    ttk.Button(ab,text="Автосохранение выкл.",command=guard(lambda:cp_autosave(False))).pack(side="left",padx=3)
+    ttk.Label(ct,text="Краткие записи по просьбе или с отдельным разрешением автосохранения; исходные файлы не читаются.").pack(anchor="w",pady=6)
     guard(refresh_cp)()
     root.after(100,poll); root.mainloop()
 
