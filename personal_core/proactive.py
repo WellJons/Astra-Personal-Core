@@ -5,8 +5,6 @@ from .initiative import local_suggestions
 from .profile import config_dir
 from .reminders import ReminderStore
 from .store import SCOPES
-from .activity import read_activity
-import sqlite3
 
 
 def _attention(item,now):
@@ -26,14 +24,8 @@ def local_proactive_brief(max_age_days=90):
     if type(max_age_days) is not int or max_age_days not in ALLOWED_AGE_DAYS:
         raise ValueError('Invalid continuation horizon')
     now=datetime.now(timezone.utc)
-    activity=read_activity(now=now)
-    mode=activity.get("mode") if activity.get("status")=="active" else None
-    try:
-        project_result=suggest_continuation(max_age_days)
-        projects=project_result.get("candidates",[]) if isinstance(project_result,dict) else []
-        project_status=project_result.get("status","ok") if isinstance(project_result,dict) else "unavailable"
-    except (ValueError,OSError,RuntimeError,sqlite3.Error):
-        projects=[];project_status="unavailable"
+    project_result=suggest_continuation(max_age_days)
+    projects=project_result.get("candidates",[]) if isinstance(project_result,dict) else []
     db_path=config_dir()/"core.sqlite3"
     reminders=[]
     routines=[]
@@ -43,23 +35,20 @@ def local_proactive_brief(max_age_days=90):
             store=ReminderStore(db_path)
             reminder_store_status="ok"
             for scope in SCOPES:
-                page=store.list(scope,limit=8,attention_first=True)
+                page=store.list(scope,limit=5)
                 for item in page.get("reminders",[]):
                     rank,attention=_attention(item,now)
                     reminders.append({**item,"attention":attention,"_rank":rank})
-            reminders.sort(key=lambda item:(item["_rank"],item.get("scope")!=mode,item.get("due_at_utc",""),item.get("scope",""),item.get("id","")))
-            routine_scopes=("work","development") if mode is None else ((mode,) if mode in ("work","development") else ())
-            for scope in routine_scopes:
+            reminders.sort(key=lambda item:(item["_rank"],item.get("due_at_utc",""),item.get("scope","")))
+            for scope in ("work","development"):
                 try:routines.extend(local_suggestions(scope,14,3))
-                except (ValueError,OSError,RuntimeError,sqlite3.Error):continue
-        except (OSError,RuntimeError,ValueError,sqlite3.Error):
+                except (ValueError,OSError,RuntimeError):continue
+        except (OSError,RuntimeError,ValueError):
             reminder_store_status="unavailable"
     for item in reminders:item.pop("_rank",None)
     return {
         "status":"ok",
         "projects":projects[:3],
-        "project_store_status":project_status,
-        "activity":activity,
         "lookback_days":max_age_days,
         "reminders":reminders[:8],
         "routine_suggestions":routines[:2],
@@ -70,5 +59,5 @@ def local_proactive_brief(max_age_days=90):
         "auto_execute":False,
         "auto_schedule":False,
         "source":"local_saved_state",
-        "note":"Historical local context only. Respect the explicitly selected activity mode and avoid unrelated routine proposals. Urgent reminders remain visible regardless of mode. Projects have no scope classification: never guess their scope. Select one relevant next step; do not dump unrelated reminders or treat a saved checkpoint as verified current state."
+        "note":"Historical local context only. Select one relevant next step; do not dump unrelated reminders or treat a saved checkpoint as verified current state."
     }

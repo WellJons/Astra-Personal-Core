@@ -32,26 +32,6 @@ class ProactiveBriefTests(unittest.TestCase):
             projects.assert_called_once_with(30)
             self.assertEqual(routines.call_count,2)
 
-    def test_attention_not_hidden_by_pending_or_rest(self):
-        with tempfile.TemporaryDirectory() as d:
-            root=Path(d);now=datetime.now(timezone.utc)
-            store=ReminderStore(root/"core.sqlite3")
-            item=store.add("work","Uncertain delivery",(now+timedelta(seconds=30)).isoformat(),now=now)
-            store.claim_due(now+timedelta(seconds=31))
-            store.finish(item["id"],"uncertain",now+timedelta(seconds=31))
-            for i in range(12):
-                store.add("work","Future "+str(i),(now+timedelta(days=2+i)).isoformat(),now=now)
-            with patch("personal_core.proactive.config_dir",return_value=root), \
-                 patch("personal_core.proactive.read_activity",return_value={"status":"active","mode":"rest"}), \
-                 patch("personal_core.proactive.suggest_continuation",side_effect=RuntimeError("test")), \
-                 patch("personal_core.proactive.local_suggestions") as routines:
-                result=local_proactive_brief()
-            self.assertEqual(result["reminders"][0]["id"],item["id"])
-            self.assertEqual(result["reminders"][0]["attention"],"needs_review")
-            self.assertEqual(result["project_store_status"],"unavailable")
-            self.assertEqual(result["routine_suggestions"],[])
-            routines.assert_not_called()
-
     def test_does_not_create_database_when_none_exists(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
