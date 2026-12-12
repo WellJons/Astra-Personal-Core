@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.23.0"
+version = "0.24.0"
 description = "Operator-controlled response preferences and local system diagnostics"
 author = "WellJons"
 min_astra_version = "0.2.7"

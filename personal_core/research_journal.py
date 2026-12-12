@@ -82,8 +82,12 @@ async def journal_search(provider,alias,revision,query):
         if not checkpoint_db().is_file():return {"status":"unavailable","saved":False}
         j=await asyncio.to_thread(lambda:ResearchJournal(local_checkpoints()))
         # No reservation or charge when the owner has not configured the provider.
-        if not provider.status()["configured"]:return {"status":"provider_not_configured","saved":False}
-        if provider.status()["in_flight"]:return {"status":"provider_busy","saved":False}
+        status=provider.status()
+        if not status["configured"]:return {"status":"provider_not_configured","saved":False}
+        if status["in_flight"]:return {"status":"provider_busy","saved":False}
+        if status.get("auth_refused"):return {"status":"provider_auth_refused","saved":False}
+        if status.get("cooldown_seconds",0)>0:
+            return {"status":"provider_cooldown","saved":False,"retry_after_secs":status["cooldown_seconds"]}
         r=await asyncio.to_thread(j.reserve,alias,revision,query)
         if r["status"]!="reserved":return r
         ident=r["request_id"]

@@ -2,7 +2,7 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.23.0 candidate |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 candidate |
 |---|---:|---:|---:|---:|---:|
 | Native Astra integration | 95 | 95 | 95 | 95 | 95 |
 | Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 |
@@ -25,3 +25,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.22.0 adds opt-in direct native greeting speech, with saved command precedence. No measured improvement in conversation lifecycle or desktop testing.
 
 0.23.0 adds explicit durable research query records and a local dashboard journal; no automatic capture of native searches or change to host deadlines. Live integration remains outstanding.
+
+0.24.0 also shares the provider cooldown between search routes and avoids consuming a journal slot during a known cooldown. The 0.23.0 initial journal candidate has the same scope estimate; no additional readiness points for this fix.
