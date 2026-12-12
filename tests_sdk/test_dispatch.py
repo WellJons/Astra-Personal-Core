@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -28,5 +28,8 @@ class DispatchTest(unittest.TestCase):
             self.assertFalse(skill["executes"])
             self.assertTrue(skill["requires_operator_review"])
             self.assertEqual(h.call_tool("personal_skill_preview",name="bad",tool_ids="shell").json["status"],"invalid")
+            with patch("personal_core.astra_plugin.consume_approved",return_value={"status":"unavailable"}) as read:
+                self.assertEqual(h.call_tool("personal_read_handoff",handoff_id="test").json["status"],"unavailable")
+                read.assert_called_once_with("test")
 
 if __name__=="__main__": unittest.main()

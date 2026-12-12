@@ -8,6 +8,9 @@ from .store import Store,SCOPES
 from .devices import Devices,KINDS
 from .inventory import installed_apps
 from .diagnostics import snapshot
+from .workspaces import Workspaces
+from .share import Handoffs,share_db
+from pathlib import Path
 
 LABELS={"language":"Язык","tone":"Стиль общения","detail":"Подробность","commands":"Формат команд","initiative":"Инициативность","diagnostics":"Передача диагностики Астре"}
 
@@ -135,6 +138,60 @@ def launch(db_path):
     ib=ttk.Frame(i); ib.pack(fill="x",pady=8)
     ttk.Button(ib,text="Установленные программы",command=lambda:scan(installed_apps)).pack(side="left")
     ttk.Button(ib,text="Сведения о системе",command=lambda:scan(snapshot)).pack(side="left",padx=8)
+    wtab=tab("Проекты / файлы")
+    workspaces=Workspaces(store)
+    ws_scope=tk.StringVar(value="development"); ws_name=tk.StringVar(); ws_query=tk.StringVar()
+    wbar=ttk.Frame(wtab); wbar.pack(fill="x")
+    ttk.Combobox(wbar,textvariable=ws_scope,values=SCOPES,state="readonly",width=14).pack(side="left")
+    chooser=ttk.Combobox(wbar,textvariable=ws_name,state="readonly",width=24); chooser.pack(side="left",padx=6)
+    ttk.Entry(wbar,textvariable=ws_query,width=20).pack(side="left",padx=4)
+    wtree=ttk.Treeview(wtab,columns=("path","bytes"),show="headings",height=8,selectmode="browse")
+    wtree.heading("path",text="Файл"); wtree.heading("bytes",text="Байт")
+    wtree.column("path",width=540); wtree.column("bytes",width=90,stretch=False)
+    wtree.pack(fill="both",expand=True,pady=8)
+    wt=tk.Text(wtab,height=6,wrap="word"); wt.pack(fill="both",expand=True)
+    def refresh_workspaces():
+        names=[r["name"] for r in workspaces.list(ws_scope.get())]
+        chooser.configure(values=names)
+        if ws_name.get() not in names: ws_name.set(names[0] if names else "")
+        wtree.delete(*wtree.get_children()); wt.delete("1.0","end")
+    def add_workspace():
+        from tkinter import filedialog,simpledialog
+        folder=filedialog.askdirectory(parent=root)
+        if not folder: return
+        label=simpledialog.askstring("Название","Короткое имя: a-z, 0-9, дефис",parent=root)
+        if not label: return
+        workspaces.add(ws_scope.get(),label,folder,"project"); refresh_workspaces(); ws_name.set(label)
+    def scan_workspace():
+        result=workspaces.scan(ws_scope.get(),ws_name.get(),ws_query.get())
+        wtree.delete(*wtree.get_children()); wt.delete("1.0","end")
+        for idx,row in enumerate(result["items"]):
+            wtree.insert("","end",iid=str(idx),values=(row["path"],row["bytes"]))
+        status.set("Поиск завершён" + (" • результаты ограничены" if result["truncated"] else ""))
+    def preview_workspace():
+        ids=wtree.selection()
+        if not ids: return
+        relative=wtree.item(ids[0],"values")[0]
+        result=workspaces.preview(ws_scope.get(),ws_name.get(),relative)
+        wt.delete("1.0","end"); wt.insert("1.0",result["text"])
+    def share_preview():
+        body=wt.get("1.0","end-1c")
+        if not body.strip(): return
+        if not messagebox.askyesno("Передача облачной Астре","Передать именно текст из редактора? Проверь, что в нём нет паролей, ключей, личных данных или данных клиентов. Одноразовый доступ на 10 минут.",parent=root): return
+        h=Handoffs(Store(share_db())); draft=h.draft(body)
+        h.approve(draft["id"],draft["hash"],confirmed=True)
+        root.clipboard_clear(); root.clipboard_append("Получи выбранный текст через personal_read_handoff с handoff_id "+draft["id"])
+        status.set("Одноразовый ID скопирован • вставь в чат Астры")
+    def ws_change(_event=None): guard(refresh_workspaces)()
+    for child in wbar.winfo_children():
+        if isinstance(child,ttk.Combobox) and child is not chooser: child.bind("<<ComboboxSelected>>",ws_change)
+    chooser.bind("<<ComboboxSelected>>",ws_change)
+    wb=ttk.Frame(wtab); wb.pack(fill="x",pady=8)
+    ttk.Button(wb,text="Добавить папку",command=guard(add_workspace)).pack(side="left")
+    ttk.Button(wb,text="Поиск",command=guard(scan_workspace)).pack(side="left",padx=4)
+    ttk.Button(wb,text="Предпросмотр",command=guard(preview_workspace)).pack(side="left",padx=4)
+    ttk.Button(wb,text="Поделиться текстом",command=guard(share_preview)).pack(side="left",padx=4)
+    guard(refresh_workspaces)()
     root.after(100,poll); root.mainloop()
 
 def main():
