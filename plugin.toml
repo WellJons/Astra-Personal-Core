@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.21.0"
+version = "0.22.0"
 description = "Operator-controlled response preferences and local system diagnostics"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -19,6 +19,8 @@ web_search = true
 
 [permissions]
 fire_trigger = { reason = "Run your saved return and update-availability automations only when explicitly enabled" }
+
+speak = { reason = "Optional return greetings in Astra voice without a saved command; off by default" }
 
 [config]
 schema = """
@@ -110,6 +112,12 @@ schema = """
       "default": "",
       "title": "$config.brave_api_key.title",
       "description": "$config.brave_api_key.description"
+    },
+    "return_voice": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.return_voice.title",
+      "description": "$config.return_voice.description"
     }
   }
 }

@@ -18,5 +18,7 @@
   "config.brave_search_enabled.title": "Enable Brave Search provider",
   "config.brave_search_enabled.description": "Optional external search API. Search queries are sent to Brave only when Astra selects this provider. Requires your API key and may incur costs. Off by default.",
   "config.brave_api_key.title": "Brave Search API key",
-  "config.brave_api_key.description": "Enter only in Astra's plugin settings. Never send it in chat."
+  "config.brave_api_key.description": "Enter only in Astra's plugin settings. Never send it in chat.",
+  "config.return_voice.title": "Speak a greeting on return",
+  "config.return_voice.description": "Requires return event enabled and separate speech consent. Uses native Astra voice; saved return commands take precedence. Off by default."
 }

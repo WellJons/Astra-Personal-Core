@@ -18,5 +18,7 @@
   "config.brave_search_enabled.title": "Включить поиск Brave",
   "config.brave_search_enabled.description": "Дополнительный внешний поисковик. Запросы передаются Brave только при выборе этого провайдера в Астре. Нужен отдельный ключ, возможна оплата. По умолчанию выключено.",
   "config.brave_api_key.title": "Ключ Brave Search API",
-  "config.brave_api_key.description": "Вводить только в настройках плагина, не в чате."
+  "config.brave_api_key.description": "Вводить только в настройках плагина, не в чате.",
+  "config.return_voice.title": "Приветствовать голосом при возвращении",
+  "config.return_voice.description": "Требуется включённое событие возвращения и разрешение на речь. Используется родной голос Астры; сохранённая команда имеет приоритет. По умолчанию выключено."
 }

@@ -24,7 +24,7 @@ def check(bundle,stage):
                 raise ValueError("Unexpected plugin identity")
         if m.get("capabilities")!=expected_manifest.get("capabilities"):
             raise ValueError("Unexpected capabilities")
-        if m.get("permissions")!=expected_manifest.get("permissions") or set(m.get("permissions",{}))!={"fire_trigger"}:
+        if m.get("permissions")!=expected_manifest.get("permissions") or set(m.get("permissions",{}))!={"fire_trigger","speak"}:
             raise ValueError("Unexpected permissions")
         if json.loads(m["config"]["schema"])!=json.loads(expected_manifest["config"]["schema"]):
             raise ValueError("Unexpected config schema")

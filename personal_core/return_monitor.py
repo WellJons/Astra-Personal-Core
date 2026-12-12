@@ -10,8 +10,10 @@ def monitor_config(config):
     return int(raw) if isinstance(raw,str) and raw in ("5","15","30","60") else None
 
 class ReturnMonitor:
-    def __init__(self,host,snapshot,*,platform=None,interval=10):
+    def __init__(self,host,snapshot,*,platform=None,interval=10,voice=None):
         self.host=host
+        self.voice=voice
+        self.voice_enabled=False
         self.snapshot=snapshot
         self.platform=sys.platform if platform is None else platform
         self.interval=interval
@@ -24,11 +26,13 @@ class ReturnMonitor:
         self.generation=0
 
     def eligible(self):
-        return not self.closed and self.platform=="win32" and self.threshold is not None and self.listening
+        return not self.closed and self.platform=="win32" and self.threshold is not None and (self.listening or self.voice_enabled)
 
-    def configure(self,threshold):
-        if threshold!=self.threshold:
+    def configure(self,threshold,*,voice_enabled=False):
+        voice_enabled=voice_enabled is True and self.voice is not None
+        if (threshold,voice_enabled)!=(self.threshold,self.voice_enabled):
             self.threshold=threshold
+            self.voice_enabled=voice_enabled
             self.reset()
         self.reconcile()
 
@@ -66,6 +70,10 @@ class ReturnMonitor:
             if self.host.host is None:
                 self.last_outcome="host_unavailable"
                 return False
+            # Prefer the saved command if present. Never speak twice for an event.
+            if not self.listening and self.voice_enabled:
+                self.last_outcome=await self.voice.greet()
+                return self.last_outcome=="spoken"
             await self.host.fire_trigger("on_user_return",{"event":"returned_after_idle"})
             self.last_outcome="trigger_sent"
             return True
@@ -85,7 +93,7 @@ class ReturnMonitor:
 
     def status(self):
         return {"configured":self.threshold is not None,"threshold_minutes":self.threshold,
-                "listener":self.listening,"monitoring":self.eligible() and self.task is not None and not self.task.done(),
+                "listener":self.listening,"direct_voice_enabled":self.voice_enabled,"monitoring":self.eligible() and self.task is not None and not self.task.done(),
                 "last_outcome":self.last_outcome,"sends_chat":False,"captures_input":False}
 
     async def close(self):

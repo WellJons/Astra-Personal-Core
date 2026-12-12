@@ -13,7 +13,7 @@ def manifest_check(path):
         return (m.get("plugin",{}).get("id")=="astra-personal-core"
                 and m.get("entry",{}).get("args")==["-m","personal_core.astra_plugin"]
                 and m.get("capabilities")=={"tools":True,"actions":True,"triggers":True,"web_search":True}
-                and set(m.get("permissions",{}))=={"fire_trigger"})
+                and set(m.get("permissions",{}))=={"fire_trigger","speak"})
     except (OSError,ValueError,TypeError):
         return False
 
