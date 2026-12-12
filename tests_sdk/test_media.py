@@ -1,0 +1,54 @@
+import unittest,sys
+from unittest.mock import AsyncMock,Mock
+from types import SimpleNamespace
+from personal_core.media import MediaController
+
+def player(name="Player",pause=True):
+    s=Mock(source_app_user_model_id=name)
+    s.get_playback_info.return_value=SimpleNamespace(controls=SimpleNamespace(is_play_enabled=True,is_pause_enabled=pause,is_next_enabled=True,is_previous_enabled=False),playback_status=SimpleNamespace(name="PLAYING"))
+    s.try_get_media_properties_async=AsyncMock(return_value=SimpleNamespace(title="Song",artist="Artist"))
+    s.try_pause_async=AsyncMock(return_value=True)
+    s.try_play_async=AsyncMock(return_value=True)
+    s.try_skip_next_async=AsyncMock(return_value=True)
+    return s
+
+class MediaTest(unittest.IsolatedAsyncioTestCase):
+    def controller(self,players):
+        mgr=Mock()
+        mgr.get_sessions.return_value=players
+        mgr.get_current_session.return_value=players[0] if players else None
+        get=AsyncMock(return_value=mgr)
+        return MediaController(get,platform="win32"),get
+    async def test_disabled(self):
+        c,get=self.controller([player()])
+        self.assertEqual((await c.sessions())["status"],"disabled")
+        self.assertEqual((await c.control("current","pause"))["status"],"disabled")
+        get.assert_not_called()
+    async def test_exact_target(self):
+        a,b=player("A"),player("B")
+        c,_=self.controller([a,b]);c.configure(True)
+        r=await c.sessions()
+        self.assertEqual(r["sessions"][1]["title"],"Song")
+        self.assertFalse(r["sessions"][1]["current_app"])
+        result=await c.control("B","pause")
+        self.assertTrue(result["accepted"]);self.assertFalse(result["playback_verified"])
+        a.try_pause_async.assert_not_called();b.try_pause_async.assert_awaited_once()
+    async def test_ambiguity_and_unsupported(self):
+        c,_=self.controller([player("A"),player("A")]);c.configure(True)
+        self.assertEqual((await c.control("A","pause"))["status"],"ambiguous_session")
+        self.assertEqual((await c.control("current","previous"))["status"],"unsupported_command")
+        self.assertEqual((await c.control("current","shell"))["status"],"invalid_request")
+    async def test_failure_no_retry(self):
+        p=player();p.try_pause_async.side_effect=OSError()
+        c,_=self.controller([p]);c.configure(True)
+        r=await c.control("current","pause")
+        self.assertEqual(r["status"],"outcome_unknown");self.assertIsNone(r["accepted"])
+        p.try_pause_async.assert_awaited_once()
+    async def test_empty(self):
+        c,_=self.controller([]);c.configure(True)
+        self.assertEqual((await c.sessions())["sessions"],[])
+        self.assertEqual((await c.control("current","pause"))["status"],"no_session")
+    @unittest.skipUnless(sys.platform=="win32" and sys.version_info<(3,14),"Windows runtime dependency")
+    async def test_real_import(self):
+        from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager
+        self.assertTrue(callable(GlobalSystemMediaTransportControlsSessionManager.request_async))
