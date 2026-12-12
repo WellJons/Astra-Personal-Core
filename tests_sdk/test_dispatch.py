@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -21,6 +21,13 @@ class DispatchTest(unittest.TestCase):
             guide=h.call_tool("personal_workflow_guide",topic="rtsp").json
             self.assertFalse(guide["executes"])
             self.assertEqual(guide["topic"],"rtsp")
+            spec=h.call_tool("personal_evidence_schema",topic="republish").json
+            self.assertEqual(spec["observations"][0]["id"],"source")
+            data=h.call_tool("personal_assess_evidence",topic="republish",observations_json='{"source":"pass","republish":"fail"}').json
+            self.assertEqual(data["failed"],["republish"])
+            self.assertIn("receiver",data["missing"])
+            self.assertFalse(data["root_cause_confirmed"])
+            self.assertEqual(h.call_tool("personal_assess_evidence",topic="rtsp",observations_json='{"tcp":true}').json["status"],"invalid_observations")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

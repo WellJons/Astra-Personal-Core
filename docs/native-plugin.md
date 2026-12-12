@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.10.0)
+# Native Personal Core plugin (0.11.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -45,3 +45,5 @@ The eighth native tool, personal_request_app, creates a pending launch request f
 In 0.9.0, use the built-in Astra plugin settings for preferences by enabling native_profile. The local profile remains a fallback; the diagnostics opt-in is still local and cannot be changed by this native profile. The native command editor exposes diagnostic_preview_action and local_health_action. See [Astra First](astra-first.md). Prefer the built-in app launcher before requesting the optional Personal Core app launch fallback.
 
 0.10.0 ignores legacy tone in both native and local preferences. Native character and voice are unchanged. The preference tool reports its source. personal_workflow_guide returns generic diagnostic checklists only, not server execution. Russian and English setting labels are provided; actual rendering depends on installed Astra.
+
+0.11.0 exposes personal_evidence_schema and personal_assess_evidence. These tools assess only provided observations; they do not execute commands or measure anything independently. See [evidence](evidence.md).

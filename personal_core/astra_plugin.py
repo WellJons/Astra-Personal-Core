@@ -9,6 +9,7 @@ from .skills import specification, ALLOWED
 from .share import consume_approved
 from .apps import request_launch
 from .guides import guide, GUIDE_NAMES
+from .evidence import schema as evidence_schema, assess, parse
 
 class PersonalCorePlugin(Plugin):
     def __init__(self):
@@ -103,9 +104,23 @@ class PersonalCorePlugin(Plugin):
             return {"status":"unknown_topic","available":list(GUIDE_NAMES),"executes":False}
         return guide(topic)
 
+    @tool("List the diagnostic stages and allowed observation values for rtsp, republish, vpn or smtp. This is a schema, not a measurement.")
+    async def personal_evidence_schema(self, topic: str):
+        try:
+            return evidence_schema(topic)
+        except ValueError:
+            return {"status":"invalid_topic","executes":False}
+
+    @tool("Assess actual diagnostic observations supplied by the user or obtained using authorized native tools. Pass topic and observations_json, a JSON object of stage IDs mapped to pass, fail, unknown or permitted not_applicable. Use personal_evidence_schema first when needed. Never invent observations. No commands run, no confirmed root cause. Preserve native personality.")
+    async def personal_assess_evidence(self, topic: str, observations_json: str):
+        try:
+            return assess(topic,parse(observations_json))
+        except ValueError:
+            return {"status":"invalid_observations","executes":False}
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.10.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide"],"private_memory_access":False,"shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
+        return {"version":"0.11.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence"],"private_memory_access":False,"shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
