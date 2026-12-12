@@ -15,6 +15,7 @@ from .projects import git_summary
 from .knowledge import Knowledge,SCOPES as KNOWLEDGE_SCOPES
 from .experience import Experience
 from .checkpoints import local_checkpoints
+from .research_journal import ResearchJournal
 from pathlib import Path
 
 LABELS={"language":"Язык","tone":"Стиль общения","detail":"Подробность","commands":"Формат команд","initiative":"Инициативность","diagnostics":"Передача диагностики Астре"}
@@ -325,6 +326,14 @@ def launch(db_path):
         for r in cp.history_local(ids[0]):
             ctext.insert("end","Версия "+str(r["revision"])+" • "+r["created_at"]+" • "+r["state"]+"\n"+r["summary"]+"\nСледующий шаг: "+r["next_step"]+"\nПрепятствия: "+r["blockers"]+"\n\n")
         ctext.configure(state="disabled")
+    def cp_journal():
+        alias=cp_selection()
+        rows=ResearchJournal(cp).local_records(alias)
+        ctext.configure(state="normal"); ctext.delete("1.0","end")
+        for row in rows:
+            ctext.insert("end",row["created_at"]+" • "+row["state"]+"\n"+row["query"]+"\n"+json.dumps(row["results"],ensure_ascii=False,indent=2)+"\n\n")
+        if not rows: ctext.insert("end","Нет сохранённых поисковых запросов.")
+        ctext.configure(state="disabled")
     def cp_add():
         from tkinter import simpledialog
         alias=simpledialog.askstring("Проект","Псевдоним: a-z, 0-9, дефис",parent=root)
@@ -343,7 +352,7 @@ def launch(db_path):
             cp.remove(alias,confirmed=True); refresh_cp()
     ctree.bind("<<TreeviewSelect>>",cp_history)
     cb=ttk.Frame(ct); cb.pack(fill="x")
-    for label,fn in (("Добавить",cp_add),("Обновить",refresh_cp),("Разрешить",lambda:cp_toggle(True)),("Отключить",lambda:cp_toggle(False)),("Удалить",cp_remove)):
+    for label,fn in (("Добавить",cp_add),("Обновить",refresh_cp),("Журнал поиска",cp_journal),("Разрешить",lambda:cp_toggle(True)),("Отключить",lambda:cp_toggle(False)),("Удалить",cp_remove)):
         ttk.Button(cb,text=label,command=guard(fn)).pack(side="left",padx=3)
     ttk.Label(ct,text="Только явно сохранённые краткие записи; исходные файлы не читаются.").pack(anchor="w",pady=6)
     guard(refresh_cp)()

@@ -38,6 +38,11 @@ class Checkpoints:
             CREATE TABLE IF NOT EXISTS continuation_feedback(
                 alias TEXT PRIMARY KEY, revision INTEGER NOT NULL,
                 decision TEXT NOT NULL, until_at TEXT);
+            CREATE TABLE IF NOT EXISTS research_queries(
+                alias TEXT NOT NULL, query_key TEXT NOT NULL, request_id TEXT NOT NULL,
+                query TEXT NOT NULL, state TEXT NOT NULL, results_json TEXT NOT NULL DEFAULT '[]',
+                revision INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(alias,query_key));
             """)
     def register(self,alias,title,*,confirmed=False):
         if not confirmed: raise PermissionError("Owner consent required")
@@ -95,6 +100,7 @@ class Checkpoints:
         alias_check(alias)
         if not confirmed: raise PermissionError("Owner consent required")
         with self.store.connect() as db:
+            db.execute("DELETE FROM research_queries WHERE alias=?",(alias,))
             db.execute("DELETE FROM continuation_feedback WHERE alias=?",(alias,))
             db.execute("DELETE FROM checkpoint_history WHERE alias=?",(alias,))
             return db.execute("DELETE FROM checkpoint_projects WHERE alias=?",(alias,)).rowcount==1

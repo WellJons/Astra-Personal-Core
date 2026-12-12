@@ -1,0 +1,114 @@
+"""Durable, explicit project research records, distinct from the host's native search cache."""
+import asyncio
+import hashlib
+import json
+import sqlite3
+import uuid
+from types import SimpleNamespace
+from .checkpoints import checkpoint_db,local_checkpoints,text_check
+from .research import validate_alias,MARKER,validate,source_url
+
+MAX_QUERIES=30
+PAGE=3
+def query_text(query):
+    q=text_check(query,300)
+    if any(ord(c)<32 or ord(c)==127 for c in q):raise ValueError("Invalid query")
+    return " ".join(q.split())
+def query_key(q):return hashlib.sha256(q.encode("utf-8")).hexdigest()
+def decode(row):
+    d=dict(row);d["results"]=json.loads(d.pop("results_json"))
+    d.pop("request_id",None);d.pop("query_key",None)
+    return d
+
+class ResearchJournal:
+    def __init__(self,checkpoints):self.cp=checkpoints
+    def reserve(self,alias,revision,query):
+        validate_alias(alias)
+        if type(revision) is not int or not 1<=revision<=2**63-1:raise ValueError("Save the research plan first")
+        q=query_text(query);key=query_key(q)
+        with self.cp.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("""SELECT p.revision,h.state,h.summary FROM checkpoint_projects p
+                JOIN checkpoint_history h ON h.alias=p.alias AND h.revision=p.revision
+                WHERE p.alias=? AND p.enabled=1""",(alias,)).fetchone()
+            if row is None:return {"status":"unavailable"}
+            if row["revision"]!=revision:return {"status":"revision_conflict"}
+            try:
+                progress=json.loads(row["summary"])
+                if progress.pop("kind",None)!=MARKER:raise ValueError()
+                progress=validate(progress)
+            except (ValueError,TypeError,AttributeError):return {"status":"not_research_project"}
+            if row["state"]!="active" or progress["stop_reason"]!="in_progress":
+                return {"status":"research_not_active"}
+            old=db.execute("SELECT * FROM research_queries WHERE alias=? AND query_key=?",(alias,key)).fetchone()
+            if old:return {"status":"existing","record":decode(old),"network_called":False,"reference_only":True}
+            if db.execute("SELECT COUNT(*) FROM research_queries WHERE alias=?",(alias,)).fetchone()[0]>=MAX_QUERIES:
+                return {"status":"journal_full"}
+            ident=uuid.uuid4().hex
+            db.execute("INSERT INTO research_queries(alias,query_key,request_id,query,state,revision) VALUES(?,?,?,?,'pending',?)",(alias,key,ident,q,revision))
+        return {"status":"reserved","request_id":ident,"query":q}
+    def finish(self,alias,ident,state,results):
+        if state not in ("complete","quota","rate_limited","auth","not_configured","unavailable","uncertain"):raise ValueError("Invalid state")
+        payload=json.dumps(results,ensure_ascii=False,separators=(",",":"))
+        with self.cp.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            # No stale result may be attached to a removed/recreated project.
+            if db.execute("""UPDATE research_queries SET state=?,results_json=?
+                WHERE alias=? AND request_id=? AND state='pending'
+                AND EXISTS(SELECT 1 FROM checkpoint_projects WHERE alias=? AND enabled=1)""",(state,payload,alias,ident,alias)).rowcount!=1:
+                return {"status":"not_saved","saved":False}
+            row=db.execute("SELECT * FROM research_queries WHERE alias=? AND request_id=?",(alias,ident)).fetchone()
+            return {"status":"saved","saved":True,"record":decode(row),"reference_only":True}
+    def page(self,alias,offset=0):
+        validate_alias(alias)
+        if type(offset) is not int or not 0<=offset<=MAX_QUERIES:raise ValueError("Invalid offset")
+        with self.cp.store.connect() as db:
+            if not db.execute("SELECT 1 FROM checkpoint_projects WHERE alias=? AND enabled=1",(alias,)).fetchone():return {"status":"unavailable","records":[]}
+            rows=db.execute("SELECT * FROM research_queries WHERE alias=? ORDER BY created_at DESC,query_key LIMIT ? OFFSET ?",(alias,PAGE+1,offset)).fetchall()
+        return {"status":"ok","records":[decode(r) for r in rows[:PAGE]],"next_offset":offset+PAGE if len(rows)>PAGE else None,"reference_only":True,"network_called":False}
+    def local_records(self,alias):
+        validate_alias(alias)
+        with self.cp.store.connect() as db:
+            return [decode(r) for r in db.execute("SELECT * FROM research_queries WHERE alias=? ORDER BY created_at DESC,query_key LIMIT ?",(alias,MAX_QUERIES))]
+
+def journal_page(alias,offset=0):
+    try:
+        if not checkpoint_db().is_file():return {"status":"unavailable","records":[]}
+        return ResearchJournal(local_checkpoints()).page(alias,offset)
+    except (ValueError,OSError,sqlite3.Error):return {"status":"unavailable","records":[]}
+
+async def journal_search(provider,alias,revision,query):
+    try:
+        if not checkpoint_db().is_file():return {"status":"unavailable","saved":False}
+        j=await asyncio.to_thread(lambda:ResearchJournal(local_checkpoints()))
+        # No reservation or charge when the owner has not configured the provider.
+        if not provider.status()["configured"]:return {"status":"provider_not_configured","saved":False}
+        if provider.status()["in_flight"]:return {"status":"provider_busy","saved":False}
+        r=await asyncio.to_thread(j.reserve,alias,revision,query)
+        if r["status"]!="reserved":return r
+        ident=r["request_id"]
+        try:
+            answer=await provider.search(SimpleNamespace(query=r["query"],count=5,freshness="",country="",language=""))
+            if isinstance(answer,list):
+                results=[]
+                for hit in answer[:5]:
+                    try:url=source_url(hit.url)
+                    except (ValueError,AttributeError):continue
+                    results.append({"title":str(hit.title)[:300],"url":url,"snippet":str(hit.snippet or "")[:800]})
+                state="complete"
+            else:
+                code=getattr(answer,"error_code","unavailable")
+                state=str(getattr(code,"value",code))
+                if state not in ("quota","rate_limited","auth","not_configured","unavailable"):state="unavailable"
+                results=[]
+            return await asyncio.to_thread(j.finish,alias,ident,state,results)
+        except asyncio.CancelledError:
+            # The reserved row persists even if cancellation interrupts cleanup.
+            # Do not repeat a possibly billable search.
+            try:await asyncio.shield(asyncio.to_thread(j.finish,alias,ident,"uncertain",[]))
+            except (OSError,sqlite3.Error,ValueError):pass
+            raise
+        except Exception:
+            return await asyncio.to_thread(j.finish,alias,ident,"uncertain",[])
+    except (OSError,sqlite3.Error,ValueError,TypeError):
+        return {"status":"unavailable","saved":False}
