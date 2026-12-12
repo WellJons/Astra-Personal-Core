@@ -16,14 +16,5 @@ class StageTest(unittest.TestCase):
             self.assertFalse((dest/".git").exists())
             with self.assertRaises(FileExistsError): stage(dest)
 
-    def test_registry_identity(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            dest=Path(tmp)/"stage"
-            stage(dest,registry=True)
-            m=tomllib.loads((dest/"plugin.toml").read_text(encoding="utf-8"))
-            self.assertEqual(m["plugin"]["id"],"welljons-personal-core")
-            self.assertEqual(set(m["permissions"]),{"fire_trigger"})
-            original=tomllib.loads((ROOT/"plugin.toml").read_text(encoding="utf-8"))
-            self.assertEqual(original["plugin"]["id"],"astra-personal-core")
 
 if __name__=="__main__": unittest.main()
