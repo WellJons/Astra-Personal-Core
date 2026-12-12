@@ -40,6 +40,27 @@ class AppsTest(unittest.TestCase):
         with patch("personal_core.apps.sys.platform","win32"),patch("personal_core.apps.subprocess.Popen") as popen:
             with self.assertRaises(PermissionError): self.apps.approve(r["id"],confirmed=True)
             popen.assert_not_called()
+    def test_registered_app_status_exact_path_and_binary_hash(self):
+        self.apps.add("example",self.exe,confirmed=True)
+        observed={"status":"ok","processes":[{"pid":321,"path":str(self.exe)}],"unverified":[]}
+        result=self.apps.status(processes=observed,platform="win32")
+        self.assertEqual(result["apps"],[{"alias":"example","status":"running","pids":[321],"process_count":1,"path_verified":True}])
+        self.assertFalse(result["captures_window_titles"])
+        self.assertFalse(result["captures_command_lines"])
+        other=self.root/"other.exe"
+        other.write_bytes(b"MZfake test file")
+        result=self.apps.status(processes={"status":"ok","processes":[{"pid":321,"path":str(other)}],"unverified":[]},platform="win32")
+        self.assertEqual(result["apps"][0]["status"],"not_running")
+        self.exe.write_bytes(b"MZchanged")
+        result=self.apps.status(processes={"status":"ok","processes":[],"unverified":[]},platform="win32")
+        self.assertEqual(result["apps"][0]["status"],"binary_changed")
+
+    def test_unverified_and_unsupported_app_status(self):
+        self.apps.add("example",self.exe,confirmed=True)
+        result=self.apps.status(processes={"status":"ok","processes":[],"unverified":[{"pid":55,"name":"example.exe"}]},platform="win32")
+        self.assertEqual(result["apps"][0]["status"],"running_unverified")
+        self.assertEqual(self.apps.status(platform="linux")["status"],"unsupported")
+
     def test_remove_reject(self):
         self.apps.add("example",self.exe,confirmed=True)
         r=self.apps.request("example")

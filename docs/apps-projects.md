@@ -18,3 +18,8 @@ py -3.12 -m personal_core.projects --db "$env:LOCALAPPDATA\AstraPersonalCore\cor
 ```
 
 Requires previously registered project workspace. Real Git metadata test uses a temporary repository. Windows process launch is mocked in automated tests; live launch and desktop plugin registration remain unverified.
+
+
+## 0.44.0 registered app status
+
+On explicit request, Windows can enumerate process IDs but opens/query image paths only for executable basenames already present in the owner's local app allowlist. It compares exact normalized image paths with registered paths and checks the current on-disk executable hash against the registered hash. States: running, not_running, running_unverified (matching process name but image path cannot be queried), binary_changed, unknown/unavailable, or unsupported. This is a one-shot query, not background monitoring. It does not read foreground windows, titles, command lines, documents, or process memory and cannot start or stop anything. Access-denied process paths are reported as unverified, never as not running.
