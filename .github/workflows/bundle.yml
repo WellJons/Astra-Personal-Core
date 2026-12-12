@@ -33,6 +33,8 @@ jobs:
           python scripts/stage_plugin.py $stage
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           astra-plugin --version
+          astra-plugin locale --path $stage sync
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           astra-plugin check --strict $stage
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Conformance and bundle

@@ -23,6 +23,7 @@ def stage(destination):
     (dest/"plugin.toml").write_text(manifest,encoding="utf-8")
     shutil.copyfile(ROOT/"requirements.txt",dest/"requirements.txt")
     shutil.copyfile(ROOT/"README.md",dest/"README.md")
+    shutil.copytree(ROOT/"locales",dest/"locales")
     return parsed["plugin"]["version"]
 
 if __name__=="__main__":

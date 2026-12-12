@@ -10,7 +10,9 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
     async def test_preferences(self):
         p=PersonalCorePlugin()
         with patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"friendly"}):
-            self.assertEqual((await p.personal_preferences())["preferences"]["tone"],"friendly")
+            result=await p.personal_preferences()
+            self.assertNotIn("tone",result["preferences"])
+            self.assertEqual(result["profile_source"],"local_fallback")
     async def test_diagnostics_default_off(self):
         p=PersonalCorePlugin()
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.snapshot") as snapshot:

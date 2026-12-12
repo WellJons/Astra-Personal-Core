@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.9.0)
+# Native Personal Core plugin (0.10.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -8,7 +8,6 @@ Local configuration, outside the repository:
 
 ```powershell
 py -3.12 -m personal_core.profile set language ru
-py -3.12 -m personal_core.profile set tone friendly
 py -3.12 -m personal_core.profile set detail balanced
 py -3.12 -m personal_core.profile set commands single_line
 py -3.12 -m personal_core.profile set initiative suggest
@@ -31,7 +30,7 @@ py -3.12 -m pip install -r requirements.txt
 py -3.12 -m unittest discover -s tests_sdk -v
 ```
 
-Plugin manifest and entrypoint are prepared; actual bundle/build/install/registration on Astra Desktop and tool dispatch through daemon still need testing. Do not enable client/send_chat_message permissions. SDK imports and method tests are not proof of actual host integration. No automatic context injection: preferences are available only when Astra calls the tool. A later phase may add host-supported context features if verified.
+Version 0.9.0 was installed and three tools were invoked in a real desktop chat by the operator. New versions still require live validation. Do not enable client/send_chat_message permissions. SDK imports and method tests are not proof of actual host integration. No automatic context injection: preferences are available only when Astra calls the tool. A later phase may add host-supported context features if verified.
 
 Two additional native tools expose the fixed diagnostic catalog and plan previews only. They never execute a command or approve a task. Local plan execution and SSH remain operator CLI features. See [plans and context](plans-context.md) and [SSH](ssh-runbooks.md).
 
@@ -44,3 +43,5 @@ The seventh native tool retrieves exactly one operator-approved text handoff by 
 The eighth native tool, personal_request_app, creates a pending launch request for an already registered alias only. The operator approves in the local UI. No executable paths or arguments accepted from the model. See [apps and projects](apps-projects.md).
 
 In 0.9.0, use the built-in Astra plugin settings for preferences by enabling native_profile. The local profile remains a fallback; the diagnostics opt-in is still local and cannot be changed by this native profile. The native command editor exposes diagnostic_preview_action and local_health_action. See [Astra First](astra-first.md). Prefer the built-in app launcher before requesting the optional Personal Core app launch fallback.
+
+0.10.0 ignores legacy tone in both native and local preferences. Native character and voice are unchanged. The preference tool reports its source. personal_workflow_guide returns generic diagnostic checklists only, not server execution. Russian and English setting labels are provided; actual rendering depends on installed Astra.

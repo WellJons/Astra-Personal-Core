@@ -36,9 +36,9 @@ def launch(db_path):
             try: fn()
             except Exception as exc: messagebox.showerror("Personal Core",str(exc),parent=root)
         return wrapped
-    p=tab("Личность")
+    p=tab("Предпочтения")
     vars={}
-    for i,(key,values) in enumerate(OPTIONS.items()):
+    for i,(key,values) in enumerate((k,v) for k,v in OPTIONS.items() if k!="tone"):
         ttk.Label(p,text=LABELS[key]).grid(row=i,column=0,sticky="w",pady=8,padx=(0,20))
         var=tk.StringVar(); vars[key]=var
         ttk.Combobox(p,textvariable=var,values=values,state="readonly",width=27).grid(row=i,column=1,sticky="w")
@@ -49,10 +49,10 @@ def launch(db_path):
         values={k:v.get() for k,v in vars.items()}
         old=load()
         if values["diagnostics"]=="on" and old["diagnostics"]!="on" and not messagebox.askyesno("Передача данных","Разрешить Астре получать сведения об ОС и диске? Они могут обрабатываться облачной моделью.",parent=root): return
-        save(profile_path(),values); status.set("Профиль сохранён локально")
+        save(profile_path(),old|values); status.set("Профиль сохранён локально")
     ttk.Button(p,text="Сохранить профиль",command=guard(save_profile)).grid(row=7,column=0,sticky="w",pady=18)
     ttk.Button(p,text="Перечитать",command=guard(reload_profile)).grid(row=7,column=1,sticky="w")
-    ttk.Label(p,text="Предпочтения применяются, когда Астра вызывает наш инструмент.",wraplength=550).grid(row=8,column=0,columnspan=2,sticky="w")
+    ttk.Label(p,text="Характер и голос остаются штатными. Предпочтения применяются при вызове инструмента.",wraplength=550).grid(row=8,column=0,columnspan=2,sticky="w")
     guard(reload_profile)()
     m=tab("Память")
     scope=tk.StringVar(value="personal"); query=tk.StringVar(); kind=tk.StringVar(value="note")

@@ -1,0 +1,10 @@
+{
+  "listing.name": "Personal Core",
+  "listing.description": "Operator-controlled response preferences and local system diagnostics",
+  "config.native_profile.title": "Use Astra settings for practical preferences",
+  "config.native_profile.description": "When off, use the local profile. Astra's native character and voice stay unchanged.",
+  "config.language.title": "Response language",
+  "config.detail.title": "Answer detail",
+  "config.commands.title": "Command format",
+  "config.initiative.title": "Practical initiative"
+}

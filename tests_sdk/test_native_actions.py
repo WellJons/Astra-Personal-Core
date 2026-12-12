@@ -8,7 +8,9 @@ class NativeActionsTest(unittest.TestCase):
     def test_native_config(self):
         with patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()).with_config({"native_profile":True,"tone":"friendly","commands":"single_line"}) as h:
             result=h.call_tool("personal_preferences").json
-            self.assertEqual(result["preferences"]["tone"],"friendly")
+            self.assertNotIn("tone",result["preferences"])
+            self.assertEqual(result["profile_source"],"astra_settings")
+            self.assertEqual(result["persona"],"preserve_native")
             self.assertEqual(result["preferences"]["commands"],"single_line")
             self.assertNotIn("diagnostics",result["preferences"])
     def test_actions_registered(self):

@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.9.0"
+version = "0.10.0"
 description = "Operator-controlled response preferences and local system diagnostics"
 author = "WellJons"
 
@@ -22,8 +22,8 @@ schema = """
     "native_profile": {
       "type": "boolean",
       "default": false,
-      "title": "Use Astra settings for Personal Core preferences",
-      "description": "When off, use the separate local profile. Does not change Astra's system prompt or grant data access."
+      "title": "$config.native_profile.title",
+      "description": "$config.native_profile.description"
     },
     "language": {
       "type": "string",
@@ -33,17 +33,7 @@ schema = """
         "en"
       ],
       "default": "auto",
-      "title": "Language"
-    },
-    "tone": {
-      "type": "string",
-      "enum": [
-        "neutral",
-        "friendly",
-        "technical"
-      ],
-      "default": "neutral",
-      "title": "Tone"
+      "title": "$config.language.title"
     },
     "detail": {
       "type": "string",
@@ -53,7 +43,7 @@ schema = """
         "detailed"
       ],
       "default": "balanced",
-      "title": "Detail"
+      "title": "$config.detail.title"
     },
     "commands": {
       "type": "string",
@@ -62,7 +52,7 @@ schema = """
         "single_line"
       ],
       "default": "normal",
-      "title": "Command format"
+      "title": "$config.commands.title"
     },
     "initiative": {
       "type": "string",
@@ -71,7 +61,7 @@ schema = """
         "suggest"
       ],
       "default": "on_request",
-      "title": "Initiative"
+      "title": "$config.initiative.title"
     }
   }
 }

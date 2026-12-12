@@ -7,16 +7,20 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
             self.assertTrue(p.success)
-            self.assertEqual(p.json["preferences"]["tone"],"neutral")
+            self.assertNotIn("tone",p.json["preferences"])
+            self.assertEqual(p.json["persona"],"preserve_native")
             d=h.call_tool("personal_system_snapshot")
             self.assertTrue(d.success)
             self.assertEqual(d.json["status"],"disabled")
             self.assertFalse(h.call_tool("personal_core_status").json["local_llm"])
+            guide=h.call_tool("personal_workflow_guide",topic="rtsp").json
+            self.assertFalse(guide["executes"])
+            self.assertEqual(guide["topic"],"rtsp")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

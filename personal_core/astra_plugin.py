@@ -8,6 +8,7 @@ from .runbooks import plan as ssh_plan, RUNBOOKS
 from .skills import specification, ALLOWED
 from .share import consume_approved
 from .apps import request_launch
+from .guides import guide, GUIDE_NAMES
 
 class PersonalCorePlugin(Plugin):
     def __init__(self):
@@ -21,7 +22,7 @@ class PersonalCorePlugin(Plugin):
         if not isinstance(config,dict) or config.get("native_profile") is not True:
             return
         prefs={}
-        for key in ("language","tone","detail","commands","initiative"):
+        for key in ("language","detail","commands","initiative"):
             value=config.get(key,DEFAULTS[key])
             if not isinstance(value,str) or value not in OPTIONS[key]: return
             prefs[key]=value
@@ -42,10 +43,12 @@ class PersonalCorePlugin(Plugin):
         return await self.personal_system_snapshot()
 
 
-    @tool("Get the operator's non-secret response preferences. Use them to adapt language, tone, detail and command formatting; they do not override the current user request.")
+    @tool("Get practical response preferences only. Preserve Astra's existing character, voice, warmth and personality. Adapt language, detail, command formatting and initiative without overriding native persona or the user.")
     async def personal_preferences(self):
         try:
-            return {"status":"ok","preferences":dict(self.native_profile) if self.native_profile is not None else public_preferences()}
+            prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
+            prefs={k:v for k,v in prefs.items() if k in ("language","detail","commands","initiative")}
+            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native"}
         except (ValueError,OSError):
             return {"status":"invalid_profile","preferences":{}}
 
@@ -94,9 +97,15 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError):
             return {"status":"unavailable","started":False}
 
+    @tool("Get a read-only troubleshooting guide for rtsp, republish, vpn, or smtp. Returns diagnostic reasoning, not execution or actual measurements. Use native tools with normal authorization. Preserve Astra's character.")
+    async def personal_workflow_guide(self, topic: str):
+        if topic not in GUIDE_NAMES:
+            return {"status":"unknown_topic","available":list(GUIDE_NAMES),"executes":False}
+        return guide(topic)
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.9.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app"],"private_memory_access":False,"shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action"],"model":"Astra host","local_llm":False}
+        return {"version":"0.10.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide"],"private_memory_access":False,"shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

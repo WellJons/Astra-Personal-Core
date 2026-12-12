@@ -1,0 +1,10 @@
+{
+  "listing.name": "Personal Core",
+  "listing.description": "Персональные рабочие предпочтения и локальная диагностика",
+  "config.native_profile.title": "Использовать настройки Астры для рабочих предпочтений",
+  "config.native_profile.description": "Если выключено, используется локальный профиль. Характер и голос Астры остаются прежними.",
+  "config.language.title": "Язык ответов",
+  "config.detail.title": "Подробность ответов",
+  "config.commands.title": "Формат команд",
+  "config.initiative.title": "Рабочая инициативность"
+}

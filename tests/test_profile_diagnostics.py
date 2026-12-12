@@ -14,6 +14,7 @@ class ProfileTest(unittest.TestCase):
     def test_default_no_sharing(self):
         self.assertEqual(load(self.path)["diagnostics"],"off")
         self.assertNotIn("diagnostics",public_preferences(self.path))
+        self.assertNotIn("tone",public_preferences(self.path))
     def test_roundtrip(self):
         values=DEFAULTS|{"commands":"single_line","tone":"friendly"}
         save(self.path,values)

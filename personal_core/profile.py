@@ -48,7 +48,7 @@ def save(path, values):
         tmp.unlink(missing_ok=True)
 
 def public_preferences(path=None):
-    return {k:v for k,v in load(path).items() if k!="diagnostics"}
+    return {k:v for k,v in load(path).items() if k not in ("diagnostics","tone")}
 
 def main():
     p=argparse.ArgumentParser(description="Edit non-secret profile locally; no cloud requests.")
