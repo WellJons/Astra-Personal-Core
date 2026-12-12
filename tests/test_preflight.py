@@ -12,7 +12,7 @@ class PreflightTest(unittest.TestCase):
         root=Path(__file__).resolve().parent.parent
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"plugin.toml"
-            p.write_text((root/"plugin.toml").read_text(encoding="utf-8")+'\n[permissions]\nclient = { reason = "test" }\n',encoding="utf-8")
+            p.write_text((root/"plugin.toml").read_text(encoding="utf-8").replace("[permissions]","[permissions]\nclient = { reason = \"test\" }"),encoding="utf-8")
             self.assertFalse(manifest_check(p))
     def test_missing(self):
         with tempfile.TemporaryDirectory() as d:
