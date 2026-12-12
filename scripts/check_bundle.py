@@ -14,8 +14,11 @@ def check(bundle,stage):
         for path in expected:
             if z.read(path)!=(stage/path).read_bytes(): raise ValueError("Runtime source differs")
         m=tomllib.loads(z.read("plugin.toml").decode("utf-8"))
-        if m["entry"]["args"]!=["-m","src.personal_core.astra_plugin"] or m.get("permissions"):
-            raise ValueError("Unexpected entry or permissions")
+        if m["entry"]["args"]!=["-m","src.personal_core.astra_plugin"]:
+            raise ValueError("Unexpected entry")
+        expected_manifest=tomllib.loads((stage/"plugin.toml").read_text(encoding="utf-8"))
+        if m!=expected_manifest or set(m.get("permissions",{}))!={"fire_trigger"}:
+            raise ValueError("Unexpected manifest or permissions")
         if "requirements.txt" not in names: raise ValueError("Dependencies missing")
         for name in names:
             low=name.lower()
