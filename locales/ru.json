@@ -6,5 +6,9 @@
   "config.language.title": "Язык ответов",
   "config.detail.title": "Подробность ответов",
   "config.commands.title": "Формат команд",
-  "config.initiative.title": "Рабочая инициативность"
+  "config.initiative.title": "Рабочая инициативность",
+  "trigger.returned.title": "Возвращение после бездействия",
+  "config.return_enabled.title": "Включить событие возвращения",
+  "config.return_enabled.description": "Проверяет время бездействия текущей сессии Windows только при наличии сохранённой команды. По умолчанию выключено. Не читает ввод и не отправляет сообщения в чат.",
+  "config.return_threshold.title": "Минимум бездействия (минут)"
 }

@@ -6,5 +6,9 @@
   "config.language.title": "Response language",
   "config.detail.title": "Answer detail",
   "config.commands.title": "Command format",
-  "config.initiative.title": "Practical initiative"
+  "config.initiative.title": "Practical initiative",
+  "trigger.returned.title": "Return after inactivity",
+  "config.return_enabled.title": "Enable return event",
+  "config.return_enabled.description": "Checks current Windows session inactivity only while a saved command listens. Off by default. Does not read input or send chat messages.",
+  "config.return_threshold.title": "Minimum idle period (minutes)"
 }

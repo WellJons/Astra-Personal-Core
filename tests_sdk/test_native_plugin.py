@@ -24,8 +24,8 @@ class NativeTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((await p.personal_system_snapshot())["metrics"]["sample"])
     async def test_manifest(self):
         m=tomllib.loads(Path("plugin.toml").read_text(encoding="utf-8"))
-        self.assertEqual(m["capabilities"],{"tools":True,"actions":True})
-        self.assertNotIn("permissions",m)
+        self.assertEqual(m["capabilities"],{"tools":True,"actions":True,"triggers":True})
+        self.assertEqual(set(m["permissions"]),{"fire_trigger"})
         self.assertFalse((await PersonalCorePlugin().personal_core_status())["private_memory_access"])
 
 if __name__=="__main__": unittest.main()

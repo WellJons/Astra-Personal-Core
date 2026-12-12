@@ -1,6 +1,6 @@
 """Native SDK tools: no secondary chat, no permission elevation, no raw memory."""
 import asyncio
-from astra_plugin_sdk import Plugin, tool, action, Field, BadArguments
+from astra_plugin_sdk import Plugin, tool, action, trigger, Field, BadArguments
 from .profile import load,public_preferences,OPTIONS,DEFAULTS
 from .diagnostics import snapshot
 from .plans import describe, CATALOG
@@ -14,16 +14,19 @@ from .knowledge import propose_lesson, search_published
 from .companion import music_search_link, idle_snapshot, initiative_hint, ReturnDetector
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint
 from .research import research_plan, save_research, resume_research, conversation_policy
+from .return_monitor import ReturnMonitor, monitor_config
 
 class PersonalCorePlugin(Plugin):
     def __init__(self):
         super().__init__()
         self.native_profile=None
         self.return_detector=ReturnDetector()
+        self.return_monitor=ReturnMonitor(self, idle_snapshot)
 
     async def on_config_changed(self, config: dict):
         # Native Astra settings are the source only when the owner enables them.
         # A bad delivery resets to local fallback, rather than retaining stale consent.
+        self.return_monitor.configure(monitor_config(config))
         self.native_profile=None
         if not isinstance(config,dict) or config.get("native_profile") is not True:
             return
@@ -33,6 +36,16 @@ class PersonalCorePlugin(Plugin):
             if not isinstance(value,str) or value not in OPTIONS[key]: return
             prefs[key]=value
         self.native_profile=prefs
+
+    @trigger("$trigger.returned.title")
+    def on_user_return(self):
+        pass
+
+    async def on_active_triggers(self, active_types: list[str]):
+        self.return_monitor.listeners("on_user_return" in active_types)
+
+    async def on_shutdown(self):
+        await self.return_monitor.close()
 
     @action("Personal Core: diagnostic preview", fields=[
         Field.dropdown("scenario","Scenario",options=[("local-health","Local health"),("linux-health","Linux health"),("linux-network","Linux network")],default="local-health")
@@ -209,7 +222,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.15.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
+        return {"version":"0.16.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return"]}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
