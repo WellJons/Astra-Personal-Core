@@ -18,3 +18,6 @@ py -3.12 -m personal_core.evidence republish
 
 
 0.47.0 adds dns, https, wifi, windows_app and clock. The bilingual personal_diagnostic_route tool suggests scenarios from short keywords, with no network or command execution. Multiple matches remain ambiguous; a single match returns combined context with unknown observations. Optional stages depend on the actual task; do not mark required observations passed without evidence.
+
+
+0.52.0: personal_diagnostic_case stores only explicitly reported enumerated stage states and report timestamps, grouped by exact project and case ID. Save merges supplied stages with optimistic case revision; new incidents require a new case ID. Historical observations must not be presented as current measurements; project revision changes are flagged. personal_diagnostic_cases lists metadata only; work recovery includes that catalog. Disabled projects cannot be accessed; removing a project removes its cases. Up to 12 cases per project. No raw logs or automatic probing.

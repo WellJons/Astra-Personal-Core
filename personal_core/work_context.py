@@ -5,6 +5,7 @@ from .checkpoints import checkpoint_db,local_checkpoints,text_check
 from .continuation import Continuation
 from .recovery import recovery_packet
 from .knowledge import search_published
+from .diagnostic_cases import case_catalog
 
 FIELDS=("state","summary","next_step","blockers")
 BASE={"reference_only":True,"network_called":False,"auto_resume":False,"executes":False}
@@ -76,7 +77,9 @@ def work_context(cp,query,history_limit=2,lesson_scope="",lesson_query=""):
     if lesson_query:
         try:lessons={**search_published(lesson_scope,lesson_query),"status":"ok"}
         except (ValueError,OSError,RuntimeError,sqlite3.Error):lessons={"status":"unavailable","matches":[]}
-    return {**selected,"history":timeline,"lessons":lessons,**BASE,
+    try:cases=case_catalog(cp,current["alias"])
+    except (ValueError,OSError,RuntimeError,sqlite3.Error):cases={"status":"unavailable","cases":[]}
+    return {**selected,"history":timeline,"lessons":lessons,"diagnostic_cases":cases,**BASE,
             "note":"Latest checkpoint takes priority over historical summaries. Changed fields are not evidence of actual execution. Use explicitly scoped published lessons only as reference; never repeat failed remedies blindly. No state was changed."}
 
 def recover_work(query,history_limit=2,lesson_scope="",lesson_query=""):

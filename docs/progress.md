@@ -87,3 +87,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.50.0 candidate: Windows resource measurements, targeted application status/catalog and explicit hash refresh, combined Linux overview runbook, corrected 0.49 SDK assertion. Estimated readiness ~89%; desktop acceptance remains 20%. CPU sample covers the processor group exposed by GetSystemTimes, not GPU or per-process measurements. Normal native approvals remain unchanged.
 
 0.51.0 candidate: named project timeline recovery with revision consistency, optional explicitly scoped published technical history, topic search over enabled saved checkpoints, 15 desktop acceptance scenarios. Implementation estimate ~89.5%; desktop acceptance remains 20% until observed on the owner's PC.
+
+0.52.0 candidate: structured project-scoped diagnostic memory, explicit partial observation updates, per-stage timestamps, case revision conflicts and cleanup. Estimated implementation readiness ~90%; desktop acceptance remains 20%. No background measurement or automatic continuation.

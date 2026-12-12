@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.52.0
+- Structured diagnostic cases attached to enabled projects, with explicit stage observations, per-stage report timestamps, independent revisions, and recovery of the next diagnostic check.
+- Case isolation, explicit removal, project revocation and cleanup; project recovery lists saved diagnostic cases without reading unrelated observations.
+
 ## 0.51.0
 - Named project recovery with recent saved revisions, changed-field indicators and optional explicitly scoped published technical lessons; research recovery reuses saved search results.
 - Explicit topic search over latest owner-enabled non-research checkpoint summaries, next steps and blockers, returning identifiers rather than full unrelated content.

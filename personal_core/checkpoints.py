@@ -41,6 +41,11 @@ class Checkpoints:
             CREATE TABLE IF NOT EXISTS continuation_feedback(
                 alias TEXT PRIMARY KEY, revision INTEGER NOT NULL,
                 decision TEXT NOT NULL, until_at TEXT);
+            CREATE TABLE IF NOT EXISTS diagnostic_cases(
+                alias TEXT NOT NULL, case_id TEXT NOT NULL, topic TEXT NOT NULL,
+                revision INTEGER NOT NULL, checkpoint_revision INTEGER NOT NULL,
+                observations_json TEXT NOT NULL, updated_at TEXT NOT NULL,
+                PRIMARY KEY(alias,case_id));
             CREATE TABLE IF NOT EXISTS research_queries(
                 alias TEXT NOT NULL, query_key TEXT NOT NULL, request_id TEXT NOT NULL,
                 query TEXT NOT NULL, state TEXT NOT NULL, results_json TEXT NOT NULL DEFAULT '[]',
@@ -137,6 +142,7 @@ class Checkpoints:
         if not confirmed: raise PermissionError("Owner consent required")
         with self.store.connect() as db:
             db.execute("DELETE FROM checkpoint_autosave WHERE alias=?",(alias,))
+            db.execute("DELETE FROM diagnostic_cases WHERE alias=?",(alias,))
             db.execute("DELETE FROM research_queries WHERE alias=?",(alias,))
             db.execute("DELETE FROM continuation_feedback WHERE alias=?",(alias,))
             db.execute("DELETE FROM checkpoint_history WHERE alias=?",(alias,))
