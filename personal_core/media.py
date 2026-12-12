@@ -42,8 +42,9 @@ def repeat_mode(value):
 
 def control_value(command,value):
     if not isinstance(value,str):raise ValueError("Invalid value")
-    if command=="seek":
-        if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,7})?",value):raise ValueError("Use seconds")
+    if command in ("seek","seek_relative"):
+        pattern=r"[+-]?[0-9]{1,9}(?:\.[0-9]{1,7})?" if command=="seek_relative" else r"[0-9]{1,9}(?:\.[0-9]{1,7})?"
+        if not re.fullmatch(pattern,value):raise ValueError("Use seconds")
         return int(Decimal(value)*10_000_000)
     if command=="shuffle" and value in ("on","off"):return value=="on"
     if command=="repeat" and value in ("off","track","context"):return value
@@ -127,7 +128,7 @@ class MediaController:
     async def control(self,identifier,command,value="",expected=None):
         unavailable=self.available()
         if unavailable:return {"status":unavailable,"accepted":False}
-        if not isinstance(command,str) or command not in ALL_OPERATIONS or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
+        if not isinstance(command,str) or command not in (*ALL_OPERATIONS,"seek_relative") or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
             return {"status":"invalid_request","accepted":False}
         if expected is not None and not isinstance(expected,dict):
             return {"status":"invalid_request","accepted":False}
@@ -136,6 +137,7 @@ class MediaController:
         if identifier=='preferred':
             if not self.preferred_app:return {'status':'preferred_not_configured','accepted':False}
             identifier=self.preferred_app
+        operation="seek" if command=="seek_relative" else command
         generation=self.generation
         dispatched=False
         try:
@@ -150,7 +152,7 @@ class MediaController:
                         if len(matches)>1:return {"status":"ambiguous_session","accepted":False}
                         session=matches[0] if matches else None
                     if session is None:return {"status":"no_session","accepted":False}
-                    if command not in supported(session):return {"status":"unsupported_command","accepted":False}
+                    if operation not in supported(session):return {"status":"unsupported_command","accepted":False}
                     if not self.active(generation):return {"status":"disabled","accepted":False}
                     timeline_cache=None
                     if expected is not None:
@@ -170,22 +172,24 @@ class MediaController:
                                 return {"status":"stale_session","accepted":False}
                             if abs(timeline_cache[0]["duration_seconds"]-expected_duration)>2.0:
                                 return {"status":"stale_session","accepted":False}
-                    if command=="seek":
+                    if operation=="seek":
                         try:metadata,bounds=timeline_cache if timeline_cache is not None else timeline_values(session)
                         except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
                             return {"status":"timeline_unavailable","accepted":False}
                         if bounds is None:return {"status":"timeline_unavailable","accepted":False}
                         start,low,high=bounds
+                        if command=="seek_relative":
+                            argument+=int(Decimal(str(metadata["position_seconds"]))*10_000_000)
                         if not low<=argument<=high:
                             return {"status":"seek_out_of_range","accepted":False,
                                     "min_seek_seconds":metadata["min_seek_seconds"],"max_seek_seconds":metadata["max_seek_seconds"]}
                         argument+=start
                     elif command=="repeat":
                         argument=repeat_mode(argument)
-                    method=getattr(session,ALL_OPERATIONS[command][1])
+                    method=getattr(session,ALL_OPERATIONS[operation][1])
                     if not self.active(generation):return {"status":"disabled","accepted":False}
                     dispatched=True
-                    accepted=bool(await (method(argument) if command in PARAMETER_OPERATIONS else method()))
+                    accepted=bool(await (method(argument) if operation in PARAMETER_OPERATIONS else method()))
                     return {"status":"accepted" if accepted else "rejected","accepted":accepted,"command":command,
                             "app_id":app_id(session),"playback_verified":False}
         except ImportError:return {"status":"dependency_unavailable","accepted":False}

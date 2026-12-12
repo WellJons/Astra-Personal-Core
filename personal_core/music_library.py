@@ -1,6 +1,7 @@
 """Explicit local music collection. No network, listening history or account access."""
 import argparse
 import json
+import secrets
 import unicodedata
 from .profile import config_dir
 from .store import Store
@@ -34,19 +35,59 @@ class MusicLibrary:
                 return {"status":"collection_full","saved":False}
             ident=db.execute("INSERT INTO music_tracks(title,artist,playlist,title_key,artist_key,playlist_key) VALUES(?,?,?,?,?,?)",(title,artist,playlist,*keys)).lastrowid
         return {"status":"saved","id":ident,"saved":True,"account_changed":False}
-    def find(self,query="",playlist="",offset=0,service="yandex"):
+    def _matching(self,query,playlist):
         q=norm(clean(query,140,False));p=norm(clean(playlist,60,False))
-        if type(offset) is not int or not 0<=offset<=MAX_TRACKS or service not in SERVICES:raise ValueError("Invalid collection query")
+        terms=q.split()
         with self.store.connect() as db:
-            rows=db.execute("""SELECT id,title,artist,playlist,created_at FROM music_tracks
-                WHERE (?='' OR playlist_key=?) AND (?='' OR instr(title_key,?)>0 OR instr(artist_key,?)>0 OR instr(playlist_key,?)>0)
-                ORDER BY id DESC LIMIT ? OFFSET ?""",(p,p,q,q,q,q,PAGE+1,offset)).fetchall()
+            rows=db.execute("""SELECT id,title,artist,playlist,created_at,title_key,artist_key,playlist_key
+                FROM music_tracks WHERE (?='' OR playlist_key=?) ORDER BY id DESC LIMIT ?""",(p,p,MAX_TRACKS)).fetchall()
         found=[]
-        for row in rows[:PAGE]:
-            item=dict(row);query=" ".join(x for x in (item["artist"],item["title"]) if x)[:200]
-            item["search_url"]=music_search_link(service,query)["url"]
-            found.append(item)
-        return {"status":"ok","tracks":found,"next_offset":offset+PAGE if len(rows)>PAGE else None,"service":service,"reference_only":True,"starts_playback":False,"catalogue_searched":False}
+        for row in rows:
+            fields=(row["title_key"],row["artist_key"],row["playlist_key"])
+            if not all(any(term in field for field in fields) for term in terms):
+                continue
+            exact=q and q in (fields[0],fields[1],fields[1]+" "+fields[0],fields[0]+" "+fields[1])
+            phrase=q and any(q in field for field in fields[:2])
+            music_terms=sum(any(term in field for field in fields[:2]) for term in terms)
+            found.append(((bool(exact),bool(phrase),music_terms,row["id"]),row))
+        found.sort(key=lambda pair:pair[0],reverse=True)
+        return [row for _,row in found]
+
+    @staticmethod
+    def _track(row,service):
+        item={key:row[key] for key in ("id","title","artist","playlist","created_at")}
+        query=" ".join(x for x in (item["artist"],item["title"]) if x)[:200]
+        item["search_url"]=music_search_link(service,query)["url"]
+        return item
+
+    def find(self,query="",playlist="",offset=0,service="yandex"):
+        if type(offset) is not int or not 0<=offset<=MAX_TRACKS or service not in SERVICES:raise ValueError("Invalid collection query")
+        rows=self._matching(query,playlist)
+        return {"status":"ok","tracks":[self._track(row,service) for row in rows[offset:offset+PAGE]],
+                "total_matches":len(rows),"next_offset":offset+PAGE if len(rows)>offset+PAGE else None,
+                "service":service,"reference_only":True,"starts_playback":False,"catalogue_searched":False}
+
+    def pick(self,query="",playlist="",exclude_id=0,service="yandex"):
+        if type(exclude_id) is not int or not 0<=exclude_id<=2**63-1 or service not in SERVICES:
+            raise ValueError("Invalid music selection")
+        rows=[row for row in self._matching(query,playlist) if row["id"]!=exclude_id]
+        base={"service":service,"candidate_count":len(rows),"starts_playback":False,
+              "catalogue_searched":False,"account_changed":False}
+        if not rows:return {"status":"no_match","track":None,**base}
+        return {"status":"selected","track":self._track(secrets.choice(rows),service),**base}
+
+    def rename_playlist(self,playlist,new_name):
+        old=norm(clean(playlist,60));new_name=clean(new_name,60);new=norm(new_name)
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            count=db.execute("SELECT COUNT(*) FROM music_tracks WHERE playlist_key=?",(old,)).fetchone()[0]
+            if not count:return {"status":"not_found","renamed":False}
+            if old!=new and db.execute("SELECT 1 FROM music_tracks WHERE playlist_key=? LIMIT 1",(new,)).fetchone():
+                return {"status":"destination_exists","renamed":False}
+            changed=db.execute("UPDATE music_tracks SET playlist=?,playlist_key=? WHERE playlist_key=? AND playlist<>?",(new_name,new,old,new_name)).rowcount
+        return {"status":"renamed" if changed else "unchanged","renamed":bool(changed),
+                "playlist":new_name,"tracks":count,"account_changed":False}
+
     def playlists(self):
         with self.store.connect() as db:
             rows=db.execute("""SELECT MIN(playlist) AS name,COUNT(*) AS tracks,MAX(id) AS latest_id

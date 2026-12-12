@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.48.0
+- Local music library cross-field keyword matching, relevance ranking, match totals, random selection across all matching entries, and atomic playlist rename without merging.
+- Relative seeking via the existing Windows fallback, based on the live timeline and its valid range, not a stale model-calculated position.
+- Prefer native playback actions; distinguish a saved-track search URL from actual playback.
+
 ## 0.47.0
 - Nine read-only diagnostic topics, including new DNS, HTTP/HLS, Wi-Fi, Windows app and clock synchronization scenarios.
 - Bilingual symptom routing returns one context for a single match, candidates for ambiguous symptoms, or a supported-topic list; no automatic execution or diagnosis.

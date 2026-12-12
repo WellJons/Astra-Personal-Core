@@ -32,6 +32,34 @@ class LibraryTest(unittest.TestCase):
         self.assertTrue(self.lib.move(b,"New")["moved"])
         self.assertEqual(self.lib.find(playlist="New")["tracks"][0]["id"],b)
         self.assertEqual(self.lib.move(b,"new")["status"],"unchanged")
+    def test_cross_field_search_and_pick(self):
+        from unittest.mock import patch
+        a=self.lib.add("Moon Song","Artist","Focus")["id"]
+        b=self.lib.add("Other Song","Artist","Focus")["id"]
+        self.lib.add("Moon Song","Artist","Rest")
+        found=self.lib.find("artist moon","Focus")
+        self.assertEqual(found["total_matches"],1)
+        self.assertEqual(found["tracks"][0]["id"],a)
+        self.assertEqual(self.lib.find("artist song","Focus")["total_matches"],2)
+        self.assertEqual(self.lib.pick(playlist="Focus",exclude_id=a)["track"]["id"],b)
+        self.assertEqual(self.lib.pick(query="missing")["status"],"no_match")
+        for i in range(12):self.lib.add("Extra "+str(i),playlist="Focus")
+        with patch("personal_core.music_library.secrets.choice",side_effect=lambda rows:rows[-1]) as choose:
+            result=self.lib.pick(playlist="Focus")
+        self.assertEqual(result["candidate_count"],14)
+        self.assertEqual(len(choose.call_args.args[0]),14)
+        self.assertFalse(result["starts_playback"])
+
+    def test_rename_playlist_no_merge(self):
+        a=self.lib.add("Song","Artist","Focus")["id"]
+        b=self.lib.add("Other","Artist","Rest")["id"]
+        self.assertEqual(self.lib.rename_playlist("focus","REST")["status"],"destination_exists")
+        self.assertEqual(self.lib.rename_playlist("missing","New")["status"],"not_found")
+        self.assertTrue(self.lib.rename_playlist("FOCUS","New")["renamed"])
+        self.assertEqual(self.lib.find(playlist="new")["tracks"][0]["id"],a)
+        self.assertEqual(self.lib.find(playlist="rest")["tracks"][0]["id"],b)
+        self.assertEqual(self.lib.rename_playlist("New","New")["status"],"unchanged")
+
     def test_bad_arguments(self):
         for title in ("","x\nsecret","x"*141):
             with self.assertRaises(ValueError):self.lib.add(title)

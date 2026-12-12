@@ -79,3 +79,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.46.0 candidate: restores 0.43.0 features lost in a stale-base tree update; merges app additions and their tests; combined diagnostic context. Approximate feature readiness 86%; desktop validation unchanged at 20%. Do not count regression repair as new feature progress. All future tree writes must use the exact current parent tree and verify retained files.
 
 0.47.0 candidate: nine diagnostic scenarios (previously four), bilingual advisory routing with ambiguity handling and combined context, incomplete Windows process enumeration detection. Estimated overall readiness ~87%, desktop validation remains 20%; actual Astra tool selection and Windows API behavior still require live testing.
+
+0.48.0 candidate: cross-field music retrieval and ranking, random selection across all saved matches, safe playlist rename, relative seek using live timeline, and clearer native playback routing. Music replacement estimate 89% (85), overall ~87.5%; live desktop validation stays 20%. No catalogue/account/direct saved-track playback integration.

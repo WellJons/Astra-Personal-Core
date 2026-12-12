@@ -104,6 +104,25 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         p.try_change_playback_position_async.assert_awaited_once()
         p.try_play_async.assert_not_awaited()
 
+    async def test_relative_seek_from_live_position(self):
+        p=player("A")
+        p.get_playback_info().controls.is_playback_position_enabled=True
+        p.get_timeline_properties.return_value=SimpleNamespace(
+            position=timedelta(seconds=40),start_time=timedelta(seconds=10),
+            end_time=timedelta(seconds=190),min_seek_time=timedelta(seconds=15),
+            max_seek_time=timedelta(seconds=185))
+        p.try_change_playback_position_async=AsyncMock(return_value=True)
+        c,_=self.controller([p]);c.configure(True)
+        self.assertTrue((await c.control("A","seek_relative","+15"))["accepted"])
+        p.try_change_playback_position_async.assert_awaited_once_with(550_000_000)
+        p.try_change_playback_position_async.reset_mock()
+        self.assertTrue((await c.control("A","seek_relative","-10"))["accepted"])
+        p.try_change_playback_position_async.assert_awaited_once_with(300_000_000)
+        p.try_change_playback_position_async.reset_mock()
+        self.assertEqual((await c.control("A","seek_relative","-50"))["status"],"seek_out_of_range")
+        self.assertEqual((await c.control("A","seek_relative","NaN"))["status"],"invalid_request")
+        p.try_change_playback_position_async.assert_not_awaited()
+
     async def test_stale_snapshot_is_refused_before_control(self):
         p=player("A")
         p.try_get_media_properties_async=AsyncMock(return_value=SimpleNamespace(

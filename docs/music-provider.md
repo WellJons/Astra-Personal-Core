@@ -32,3 +32,7 @@ The provider now exposes seek, shuffle and repeat only when the exact Windows se
 ## 0.41.0 local collection
 
 With local music library enabled, list playlist names/counts and move a selected saved ID to a named local playlist. A duplicate destination leaves both rows intact. With both library and media fallback enabled, an explicit save-current-song request reads one current Windows media snapshot and saves its title/artist, refusing ambiguous or missing metadata. No automatic listening history, external catalogue, direct playback, or streaming playlist changes.
+
+
+## 0.48.0 local collection
+Search supports terms across artist/title/playlist, with exact and phrase matches ranked ahead of newer entries. Random selection includes all matching entries (up to the collection limit), optionally excluding a selected ID. Rename preserves track IDs and refuses collisions with another playlist. All actions remain local; no account changes, catalogue verification or playback from a search URL.

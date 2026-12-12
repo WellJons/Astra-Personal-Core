@@ -17,6 +17,10 @@ class LibraryWireTest(unittest.TestCase):
                 self.assertEqual(found["tracks"][0]["id"],saved["id"])
                 self.assertEqual(found["service"],"vk")
                 self.assertEqual(h.call_tool("personal_music_playlists").json["playlists"],[{"name":"Focus","tracks":1}])
+                picked=h.call_tool("personal_music_pick",playlist="Focus").json
+                self.assertEqual(picked["track"]["id"],saved["id"])
+                self.assertFalse(picked["starts_playback"])
+                self.assertTrue(h.call_tool("personal_music_rename_playlist",playlist="Focus",new_name="Renamed").json["renamed"])
                 self.assertTrue(h.call_tool("personal_music_move",track_id=saved["id"],playlist="Other").json["moved"])
                 self.assertTrue(h.call_tool("personal_music_remove",track_id=saved["id"]).json["removed"])
 

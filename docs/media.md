@@ -18,3 +18,7 @@ The preferred player ID is an explicit setting; use the exact app_id from the se
 ## 0.33.0
 
 The existing model tool accepts an optional string value: seek uses seconds from track start, shuffle uses on/off, repeat uses off/track/context. Existing six no-argument commands are unchanged. Session snapshots report seek limits and shuffle/repeat states when available. The native music provider exposes the same three advanced commands when available. The editor transport action remains unchanged. No account access. See Microsoft's GSMTC session and timeline documentation above. Desktop testing remains necessary.
+
+
+## 0.48.0
+The model-facing fallback additionally accepts seek_relative with signed seconds, using the live Windows timeline within the same locked control call. Requires the existing seek capability; rejects out-of-range requests without dispatch. Native provider continues to expose absolute seek, not an unsupported new provider enum.
