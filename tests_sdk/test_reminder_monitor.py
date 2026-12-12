@@ -1,4 +1,6 @@
+import asyncio
 import tempfile
+import threading
 import unittest
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
@@ -48,5 +50,37 @@ class ReminderMonitorTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.monitor.tick(0,now=self.now+timedelta(minutes=1)))
         self.assertEqual(self.store.list("work")["reminders"][0]["state"],"uncertain")
         self.host.fire_trigger.assert_not_awaited()
+
+    async def test_cancel_during_claim_releases_pending_reminder(self):
+        started = threading.Event()
+        unblock = threading.Event()
+        base = self.store
+
+        class SlowClaimStore:
+            def __getattr__(self, name):
+                return getattr(base, name)
+
+            def claim_due(self, now=None):
+                started.set()
+                if not unblock.wait(3):
+                    raise RuntimeError("test claim was not released")
+                return base.claim_due(now)
+
+        self.monitor.store_factory = SlowClaimStore
+        self.monitor.enabled = True
+        self.monitor.listening = True
+        task = asyncio.create_task(self.monitor.tick(0, now=self.now+timedelta(minutes=1)))
+        self.assertTrue(await asyncio.to_thread(started.wait, 2))
+        task.cancel()
+        await asyncio.sleep(0)
+        unblock.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+        self.assertEqual(self.store.list("work")["reminders"][0]["state"],"pending")
+        self.monitor.store_factory = lambda: self.store
+        self.assertTrue(await self.monitor.tick(0, now=self.now+timedelta(minutes=2)))
+        self.assertEqual(self.store.counts()["fired"],1)
+        self.host.fire_trigger.assert_awaited_once()
 
 if __name__=="__main__":unittest.main()

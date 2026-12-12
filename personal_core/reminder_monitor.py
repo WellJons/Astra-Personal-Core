@@ -50,6 +50,21 @@ class ReminderMonitor:
             self.last_outcome = "monitoring"
             self.task = asyncio.create_task(self.loop(self.generation))
 
+    async def _claim_due(self, store, current):
+        # Cancelling asyncio.to_thread does not stop its worker thread. Shield the
+        # claim and release it if the monitor is disabled while SQLite is claiming.
+        claim = asyncio.create_task(asyncio.to_thread(store.claim_due, current))
+        try:
+            return await asyncio.shield(claim)
+        except asyncio.CancelledError:
+            try:
+                item = await claim
+            except Exception:
+                item = None
+            if item is not None:
+                store.release(item["id"])
+            raise
+
     async def tick(self, generation, now=None):
         if not self.eligible() or generation != self.generation:
             return False
@@ -62,7 +77,7 @@ class ReminderMonitor:
             self.recovered = True
         current = datetime.now(timezone.utc) if now is None else now
         await asyncio.to_thread(store.expire_stale, current)
-        item = await asyncio.to_thread(store.claim_due, current)
+        item = await self._claim_due(store, current)
         if item is None:
             self.last_outcome = "idle"
             return False

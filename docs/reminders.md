@@ -25,6 +25,7 @@ Allowed scopes are personal, work, development and gaming. Titles are limited to
 - Reminders more than 24 hours overdue become `missed`; they are not delivered late.
 - Delivery is attempted once. If the host call fails or is interrupted, the state becomes `uncertain` and is never automatically retried, avoiding duplicate notifications.
 - If Astra is unavailable before delivery begins, the reminder remains pending.
+- If the monitor is cancelled while SQLite is claiming a due reminder, it waits for that local claim to finish and releases the claim before cancellation completes. This prevents a listener toggle from stranding a reminder until Astra restarts.
 - No chat message is sent, no command is executed, no recurrence is created, and no background model call is made.
 
 This is a reminder/notification building block, not a general autonomous task runner. Recurring schedules and exact parity with the disabled Auto Assistant plugin remain outside this increment.

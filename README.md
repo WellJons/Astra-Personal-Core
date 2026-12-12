@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.31.1
+- Fixed cancellation during the SQLite due-reminder claim: the worker is allowed to finish and any un-fired claim is released, so disabling/re-enabling the listener in the same Astra process cannot strand a reminder in dispatching state.
+- Added a regression test that cancels during a deliberately blocked claim, then verifies the reminder can still be delivered once.
+
 ## 0.31.0
 - Added persistent one-time reminders with local storage, list/cancel tools, opt-in delivery through a saved native Astra command, and no new host permission IDs. No chat messages, recurring schedules or automatic command execution.
 - Strengthened continuation guidance: resume active work instead of status-only replies, keep casual chat natural, and report real blockers without inventing timeouts.
