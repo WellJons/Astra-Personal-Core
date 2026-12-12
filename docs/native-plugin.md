@@ -1,4 +1,4 @@
-# Native Personal Core plugin (0.12.0)
+# Native Personal Core plugin (0.13.0)
 
 Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capabilities `tools` and `actions`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
 
@@ -49,3 +49,5 @@ In 0.9.0, use the built-in Astra plugin settings for preferences by enabling nat
 0.11.0 exposes personal_evidence_schema and personal_assess_evidence. These tools assess only provided observations; they do not execute commands or measure anything independently. See [evidence](evidence.md).
 
 0.12.0 exposes personal_save_lesson_draft and personal_find_lessons; only the operator can verify and publish exact non-sensitive content. Any chat with the plugin may read published work/development lessons. No automatic memory export, no personal/gaming access. See [knowledge](knowledge.md).
+
+0.13.0 adds music search links and three manual/native-editor actions. No DOM access, polling, auto chat messages or service credentials. See [companion](companion.md).

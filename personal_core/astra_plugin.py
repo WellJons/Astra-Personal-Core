@@ -11,6 +11,7 @@ from .apps import request_launch
 from .guides import guide, GUIDE_NAMES
 from .evidence import schema as evidence_schema, assess, parse
 from .knowledge import propose_lesson, search_published
+from .companion import music_search_link, idle_snapshot, initiative_hint
 
 class PersonalCorePlugin(Plugin):
     def __init__(self):
@@ -133,9 +134,35 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError):
             return {"status":"unavailable","matches":[]}
 
+    @tool("Prepare a search link for music in the requested service (yandex, vk, spotify). Use only on user request. Returns a URL, does not open it, sign in, search the catalogue or start playback. Prefer Astra native media controls for existing sessions.")
+    async def personal_music_search(self, service: str, query: str):
+        try:
+            return music_search_link(service,query)
+        except ValueError:
+            return {"status":"invalid_request","opens_browser":False}
+
+    @action("Personal Core: music search link", fields=[
+        Field.dropdown("service","Service",options=[("yandex","Yandex Music"),("vk","VK Music"),("spotify","Spotify")],default="yandex"),
+        Field.text("query","Search",default="")
+    ], ai_available=False)
+    async def music_search_action(self,service: str="yandex",query: str="",**_):
+        try: return music_search_link(service,query)
+        except ValueError: raise BadArguments("Invalid music search")
+
+    @action("Personal Core: session inactivity", ai_available=False)
+    async def idle_status_action(self,**_):
+        return await asyncio.to_thread(idle_snapshot)
+
+    @action("Personal Core: practical initiative hint", fields=[
+        Field.dropdown("mode","Mode",options=[("focus","Focus"),("break","Break"),("project","Project")],default="focus")
+    ], ai_available=False)
+    async def initiative_hint_action(self,mode: str="focus",**_):
+        try: return initiative_hint(mode)
+        except ValueError: raise BadArguments("Unknown mode")
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.12.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
+        return {"version":"0.13.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged"}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

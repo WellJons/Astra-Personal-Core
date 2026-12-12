@@ -1,0 +1,11 @@
+# Replacement of disabled plugins: first increment
+
+Music Controller advertises Yandex Music, VK and Spotify voice integration on Astra's product site. The official SDK music_provider capability adds provider-side search, playback, queue and like support to native media tools; basic transport already belongs to native OS media sessions. Sources: https://knice.tech/ and https://github.com/mihailinl/AstraPlugins/blob/HEAD/docs/en/music-provider-plugins.md .
+
+Personal Core does not yet implement authenticated provider APIs. It produces encoded search links for those three services; native Astra opens the link on request. Links are constructed, not verified search results, and browser behavior may differ. No cookies, service credentials, DOM access, or playback simulation. Prefer native media controls (get_now_playing, control_media) when available on the installed Astra. Before implementing service-specific provider features, verify official API access and user-selected service. No unofficial token extraction.
+
+Auto Assistant's exact version and source/features were not established. The first replacement adds native command-editor actions for a current Windows session inactivity snapshot and practical focus/break/project hints, plus music search URL preparation. They do not automatically send messages, capture input, monitor screens, schedule work or call AI. Use Astra's native timers, reminders, command triggers and notifications as available. Configure workflows explicitly in the editor; verify action result routing in the installed app. No additional host permissions or DOM access, no changes to approval logic. Native confirmations can still apply.
+
+Windows inactivity uses GetLastInputInfo; only a session-local estimate, not a presence detector. No background polling. SSH session and desktop session may differ. Automated tests cover arithmetic and non-Windows fallback, not live Windows idle or actual browser routing. Native voice and character unchanged.
+
+For source parity: inspect the disabled plugins' installed version and official repository or export their manifests and user-visible settings, with credentials removed. Do not copy unreviewed code or re-enable DOM permissions to remove safety prompts.
