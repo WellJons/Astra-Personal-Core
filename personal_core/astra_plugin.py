@@ -22,6 +22,8 @@ from .companion import music_search_link, idle_snapshot, initiative_hint, Return
 from .music_playback import playback_request, verify_playback
 from .desktop_windows import window_inventory
 from .desktop_controls import inspect_controls,inspect_application
+from .winapp_backend import available as winapp_available, preferred_reader
+from .desktop_text import set_focused_text
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint, find_projects, autosave_checkpoint
 from .recovery import recover_research
 from .research import research_plan, save_research, resume_research, conversation_policy, reactivate_research, DIALOGUE_SITUATIONS
@@ -54,6 +56,9 @@ class PersonalCorePlugin(Plugin):
         self.reminder_monitor=ReminderMonitor(self,local_reminders,voice=self.voice_companion)
         self.media=MediaController()
         self.desktop_windows_enabled=False
+        self.desktop_winapp_enabled=False
+        self.desktop_text_enabled=False
+        self._desktop_text_lock=asyncio.Lock()
         self._desktop_generation=0
         self.music_refresh_interval=10
         self._music_refresh_task=None
@@ -72,6 +77,8 @@ class PersonalCorePlugin(Plugin):
         self._music_generation+=1
         self._desktop_generation+=1
         self.desktop_windows_enabled=cfg.get("desktop_windows_enabled") is True
+        self.desktop_winapp_enabled=cfg.get("desktop_winapp_enabled") is True
+        self.desktop_text_enabled=cfg.get("desktop_text_enabled") is True
         self.media.configure(cfg.get('media_fallback') is True,cfg.get('media_preferred_app',''))
         if not self.media.enabled:
             self._music_session_apps={}
@@ -443,7 +450,9 @@ class PersonalCorePlugin(Plugin):
     async def personal_desktop_controls(self,hwnd: str,pid: int,query: str="",kind: str="",include_offscreen: bool=False):
         if not self.desktop_windows_enabled:return {"status":"disabled","controls":[]}
         generation=self._desktop_generation
-        try:result=await asyncio.to_thread(inspect_controls,hwnd,pid,query,kind,include_offscreen)
+        try:
+            if self.desktop_winapp_enabled:result=await asyncio.to_thread(inspect_controls,hwnd,pid,query,kind,include_offscreen,reader=preferred_reader)
+            else:result=await asyncio.to_thread(inspect_controls,hwnd,pid,query,kind,include_offscreen)
         except (ValueError,OSError,RuntimeError):return {"status":"invalid_or_unavailable","controls":[]}
         if not self.desktop_windows_enabled or generation!=self._desktop_generation:return {"status":"disabled","controls":[]}
         return result
@@ -452,10 +461,23 @@ class PersonalCorePlugin(Plugin):
     async def personal_desktop_inspect(self,app_query: str,control_query: str="",kind: str=""):
         if not self.desktop_windows_enabled:return {"status":"disabled","controls":[]}
         generation=self._desktop_generation
-        try:result=await asyncio.to_thread(inspect_application,app_query,control_query,kind)
+        try:
+            if self.desktop_winapp_enabled:result=await asyncio.to_thread(inspect_application,app_query,control_query,kind,reader=preferred_reader)
+            else:result=await asyncio.to_thread(inspect_application,app_query,control_query,kind)
         except (ValueError,OSError,RuntimeError):return {"status":"invalid_or_unavailable","controls":[]}
         if not self.desktop_windows_enabled or generation!=self._desktop_generation:return {"status":"disabled","controls":[]}
         return result
+
+    @tool("Set one line of explicitly requested non-sensitive literal text in an already focused, named Edit field in an exact foreground Windows window, independently of keyboard layout. Requires both desktop discovery and optional text-entry setting, fresh hwnd/pid, exact field name, confirmed=true after explicit user request. Uses UIA ValuePattern, checks exact value locally, returns only match status; no Enter, submit, clipboard, password fields, shortcuts or arbitrary commands. Never use to enter secrets or commands. If unavailable use authorized native text tools; never retry an uncertain write. Keep native host approvals.")
+    async def personal_desktop_text(self,hwnd: str,pid: int,field_name: str,text: str,confirmed: bool=False):
+        if not self.desktop_windows_enabled or not self.desktop_text_enabled:return {"status":"disabled","verified":False}
+        if confirmed is not True:return {"status":"explicit_request_required","verified":False}
+        generation=self._desktop_generation
+        async with self._desktop_text_lock:
+            if generation!=self._desktop_generation or not self.desktop_windows_enabled or not self.desktop_text_enabled:
+                return {"status":"disabled","verified":False}
+            try:return await asyncio.to_thread(set_focused_text,hwnd,pid,field_name,text,confirmed)
+            except (ValueError,OSError,RuntimeError):return {"status":"invalid_or_unavailable","verified":False}
 
     @tool("Prepare a requested music playback handoff to Astra's available native music, browser or computer tools. Supply a title and optional artist, or an exact saved track_id (requires enabled local collection); service defaults to the owner's configured music service. Use for explicit play requests when a native direct catalogue playback tool is insufficient. Desktop is the default destination: find or launch the installed player using host tools, even if its media session is missing. Search inside that app. Use destination=browser only when the user requests the browser. Returned URL is reference only for desktop; never open it automatically. Continue within the same authorized turn using existing host tools if available; inspect the actual UI before choosing a result, and verify afterward. Never ask for credentials, purchase music, bypass host approvals or claim a prepared URL played a track.")
     async def personal_music_play_request(self,title: str="",artist: str="",service: str="",track_id: int=0,destination: str="desktop"):
@@ -772,7 +794,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_app_catalog","personal_refresh_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_diagnostic_case","personal_diagnostic_cases","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_desktop_windows","personal_desktop_controls","personal_desktop_inspect","personal_music_search","personal_music_play_request","personal_music_verify","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_work_recovery","personal_find_work","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_research_sources","personal_research_retry","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"desktop_windows_enabled":self.desktop_windows_enabled,"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_app_catalog","personal_refresh_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_diagnostic_case","personal_diagnostic_cases","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_desktop_windows","personal_desktop_controls","personal_desktop_inspect","personal_desktop_text","personal_music_search","personal_music_play_request","personal_music_verify","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_work_recovery","personal_find_work","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_research_sources","personal_research_retry","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"desktop_windows_enabled":self.desktop_windows_enabled,"desktop_winapp_enabled":self.desktop_winapp_enabled,"desktop_winapp_available":winapp_available() if self.desktop_winapp_enabled else False,"desktop_text_enabled":self.desktop_text_enabled,"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

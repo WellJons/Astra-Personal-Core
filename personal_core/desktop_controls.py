@@ -97,7 +97,7 @@ def _read(req):
     if not exe.is_file():return {"status":"helper_unavailable","controls":[]}
     encoded=base64.b64encode(SCRIPT.encode("utf-16-le")).decode("ascii")
     try:
-        proc=subprocess.run([str(exe),"-NoLogo","-NoProfile","-NonInteractive","-EncodedCommand",encoded],
+        proc=subprocess.run([str(exe),"-NoLogo","-NoProfile","-NonInteractive","-Mta","-EncodedCommand",encoded],
                             input=json.dumps(req,ensure_ascii=True).encode("ascii"),capture_output=True,
                             timeout=6,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0),shell=False)
     except subprocess.TimeoutExpired:return {"status":"provider_timeout","controls":[]}

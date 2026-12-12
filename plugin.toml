@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "1.0.4"
+version = "1.0.5"
 description = "Personalized native conversation preferences, registered Windows app management, local diagnostics, reminders and media sessions"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -126,6 +126,18 @@ schema = """
       "default": false,
       "title": "$config.reminder_voice.title",
       "description": "$config.reminder_voice.description"
+    },
+    "desktop_winapp_enabled": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.desktop_winapp_enabled.title",
+      "description": "$config.desktop_winapp_enabled.description"
+    },
+    "desktop_text_enabled": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.desktop_text_enabled.title",
+      "description": "$config.desktop_text_enabled.description"
     },
     "desktop_windows_enabled": {
       "type": "boolean",

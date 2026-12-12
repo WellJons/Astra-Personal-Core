@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.5
+- Optional Microsoft WinApp CLI accessibility reader (operator installs CLI separately); compact target-window projection with fallback to managed UIA.
+- Explicit focused Edit ValuePattern literal text entry and exact local verification; separate opt-in, no global keyboard injection, no clipboard or submit.
+- Research references: Microsoft WinApp CLI, FlaUI and FlaUI-MCP, Windows MCP, pywinauto. No bundled external agents or new mandatory dependencies.
+
 ## 1.0.4
 - Filter known Windows IME helper windows, even in hidden-window listings; report window class and excluded count.
 - Single bounded UIA inspection attempts RawView after an empty ControlView; explicit native fallback on empty results. Combined app discovery and control inspection via personal_desktop_inspect.
