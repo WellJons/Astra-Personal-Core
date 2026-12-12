@@ -7,7 +7,7 @@ from unittest.mock import patch
 from personal_core.store import Store
 from personal_core.workspaces import Workspaces
 from personal_core.projects import git_summary
-from personal_core.apps import Apps
+from personal_core.apps import Apps, register_app, unregister_app
 
 class AppsTest(unittest.TestCase):
     def setUp(self):
@@ -40,6 +40,20 @@ class AppsTest(unittest.TestCase):
         with patch("personal_core.apps.sys.platform","win32"),patch("personal_core.apps.subprocess.Popen") as popen:
             with self.assertRaises(PermissionError): self.apps.approve(r["id"],confirmed=True)
             popen.assert_not_called()
+    def test_registration_lifecycle_helpers(self):
+        with patch("personal_core.apps.config_dir",return_value=self.root):
+            self.assertEqual(register_app("example",self.exe)["status"],"explicit_request_required")
+            added=register_app("example",self.exe,confirmed=True)
+            self.assertEqual(added["status"],"registered")
+            self.assertTrue(added["binary_verified"])
+            self.assertFalse(added["launch_requested"])
+            self.assertEqual(register_app("example",self.exe,confirmed=True)["status"],"invalid_or_unavailable")
+            self.assertEqual(unregister_app("example")["status"],"explicit_request_required")
+            removed=unregister_app("example",confirmed=True)
+            self.assertTrue(removed["removed"])
+            self.assertTrue(removed["pending_launches_revoked"])
+            self.assertEqual(unregister_app("example",confirmed=True)["status"],"not_found")
+
     def test_registered_app_status_exact_path_and_binary_hash(self):
         self.apps.add("example",self.exe,confirmed=True)
         observed={"status":"ok","processes":[{"pid":321,"path":str(self.exe)}],"unverified":[]}

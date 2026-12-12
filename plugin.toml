@@ -1,8 +1,8 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.44.0"
-description = "Personalized native conversation preferences, project continuity, registered Windows app status, local diagnostics, reminders and media sessions"
+version = "0.45.0"
+description = "Personalized native conversation preferences, registered Windows app management, local diagnostics, reminders and media sessions"
 author = "WellJons"
 min_astra_version = "0.2.7"
 

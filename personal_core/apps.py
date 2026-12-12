@@ -220,6 +220,23 @@ def app_status():
         return {"status":"not_configured","apps":[],"process_scan":False}
     return app_store().status()
 
+def register_app(alias,path,*,confirmed=False):
+    if confirmed is not True:
+        return {"status":"explicit_request_required","registered":False}
+    result=app_store().add(alias,path,confirmed=True)
+    return {"status":"registered","alias":result["alias"],"binary_verified":True,
+            "launch_requested":False}
+
+def unregister_app(alias,*,confirmed=False):
+    if confirmed is not True:
+        return {"status":"explicit_request_required","removed":False}
+    path=config_dir()/"apps.sqlite3"
+    if not path.is_file():
+        return {"status":"not_configured","removed":False}
+    removed=app_store().remove(alias)
+    return {"status":"removed" if removed else "not_found","removed":removed,
+            "pending_launches_revoked":removed}
+
 def main():
     p=argparse.ArgumentParser(description=__doc__); s=p.add_subparsers(dest="action",required=True)
     a=s.add_parser("add"); a.add_argument("alias"); a.add_argument("path"); a.add_argument("--confirm",action="store_true")

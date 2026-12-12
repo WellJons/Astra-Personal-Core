@@ -23,3 +23,8 @@ Requires previously registered project workspace. Real Git metadata test uses a 
 ## 0.44.0 registered app status
 
 On explicit request, Windows can enumerate process IDs but opens/query image paths only for executable basenames already present in the owner's local app allowlist. It compares exact normalized image paths with registered paths and checks the current on-disk executable hash against the registered hash. States: running, not_running, running_unverified (matching process name but image path cannot be queried), binary_changed, unknown/unavailable, or unsupported. This is a one-shot query, not background monitoring. It does not read foreground windows, titles, command lines, documents, or process memory and cannot start or stop anything. Access-denied process paths are reported as unverified, never as not running.
+
+
+## 0.45.0 app allowlist lifecycle
+
+The native tools expose the existing local registration/removal functions. Registration requires an explicit user request, a full local executable path and confirmed=true; it validates the binary and stores its hash without launching it. Unregister requires explicit confirmation and revokes pending launch requests, but does not stop running processes or delete files. Launch requests remain a separate action and still require local owner approval. Status is a separate on-demand read.
