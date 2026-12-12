@@ -1,0 +1,59 @@
+name: Astra bundle
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "astra-plugin-sdk[test]==0.6.5"
+      - run: python -m unittest discover -s tests_sdk -v
+      - name: Fetch pinned official CLI
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'astra-cli.zip'
+          Invoke-WebRequest 'https://github.com/mihailinl/AstraPlugins/releases/download/cli-v0.5.2/astra-plugin-0.5.2-windows-x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'e2e403876b60128c9e08791c87137177416086f2514af48c45738f173b1c52ff') { throw 'Official CLI archive digest mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'astra-cli'
+          Expand-Archive $zip -DestinationPath $dir
+          $exe = @(Get-ChildItem $dir -Recurse -Filter astra-plugin.exe -File)
+          if ($exe.Count -ne 1) { throw 'CLI not found or ambiguous' }
+          $exe[0].Directory.FullName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Stage and validate
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'apc-stage'
+          python scripts/stage_plugin.py $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          astra-plugin --version
+          astra-plugin check --strict $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Conformance and bundle
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'apc-stage'
+          New-Item -ItemType Directory -Path dist | Out-Null
+          astra-plugin test $stage --report dist/conformance.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = python -c "from personal_core import __version__; print(__version__)"
+          $bundle = "dist/astra-personal-core-$version-noarch.astraplugin"
+          astra-plugin build $stage --target noarch --reproducible -o $bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          astra-plugin verify $bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check_bundle.py $bundle $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash $bundle -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $bundle -Leaf) | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astra-personal-core-bundle
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,9 @@
+# Build and verify a local development bundle
+
+The official Python packer collects src/, not arbitrary top-level packages. CI creates a clean staging directory, copies only runtime Python sources, requirements and README, and rewrites the staged entrypoint to src.personal_core.astra_plugin. The source checkout entrypoint remains unchanged.
+
+The Windows workflow pins the official Astra CLI 0.5.2 release ZIP and checks its SHA-256 from the release API before running it. This digest check is not independent publisher attestation. It runs SDK tests, strict manifest validation, mock-daemon process conformance, reproducible noarch packaging, official verification and an independent runtime-content check. The artifact is uploaded only after these gates pass.
+
+Workflow: https://github.com/WellJons/Astra-Personal-Core/actions/workflows/bundle.yml
+
+The resulting ZIP artifact contains a .astraplugin, checksum and conformance report. It is not a registry-published or attested plugin. Installation remains subject to Astra's normal supported import policy; do not lower safeguards if refused. A mock daemon does not establish live cloud compatibility or actual installation. No local models, no new host permissions, no auto-update or public listing.
