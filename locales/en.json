@@ -10,5 +10,7 @@
   "trigger.returned.title": "Return after inactivity",
   "config.return_enabled.title": "Enable return event",
   "config.return_enabled.description": "Checks current Windows session inactivity only while a saved command listens. Off by default. Does not read input or send chat messages.",
-  "config.return_threshold.title": "Minimum idle period (minutes)"
+  "config.return_threshold.title": "Minimum idle period (minutes)",
+  "config.update_notifications.title": "Check for updates automatically",
+  "config.update_notifications.description": "Check GitHub at startup and every six hours while a saved update command listens. Off by default. Does not install packages."
 }

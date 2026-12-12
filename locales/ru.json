@@ -10,5 +10,7 @@
   "trigger.returned.title": "Возвращение после бездействия",
   "config.return_enabled.title": "Включить событие возвращения",
   "config.return_enabled.description": "Проверяет время бездействия текущей сессии Windows только при наличии сохранённой команды. По умолчанию выключено. Не читает ввод и не отправляет сообщения в чат.",
-  "config.return_threshold.title": "Минимум бездействия (минут)"
+  "config.return_threshold.title": "Минимум бездействия (минут)",
+  "config.update_notifications.title": "Автоматически проверять обновления",
+  "config.update_notifications.description": "Проверять GitHub при запуске и каждые шесть часов, если настроена команда обновления. По умолчанию выключено. Не устанавливает пакеты."
 }

@@ -16,7 +16,7 @@ actions = true
 triggers = true
 
 [permissions]
-fire_trigger = { reason = "Run only your saved return-after-inactivity automation when explicitly enabled" }
+fire_trigger = { reason = "Run your saved return and update-availability automations only when explicitly enabled" }
 
 [config]
 schema = """
@@ -83,6 +83,12 @@ schema = """
       ],
       "default": "15",
       "title": "$config.return_threshold.title"
+    },
+    "update_notifications": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.update_notifications.title",
+      "description": "$config.update_notifications.description"
     }
   }
 }
