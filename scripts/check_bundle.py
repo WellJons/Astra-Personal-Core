@@ -1,5 +1,6 @@
 """Check the staged runtime actually survived packing, independent of CLI integrity verification."""
 import sys
+import json
 import tomllib
 from pathlib import Path
 from zipfile import ZipFile
@@ -17,8 +18,16 @@ def check(bundle,stage):
         if m["entry"]["args"]!=["-m","src.personal_core.astra_plugin"]:
             raise ValueError("Unexpected entry")
         expected_manifest=tomllib.loads((stage/"plugin.toml").read_text(encoding="utf-8"))
-        if m!=expected_manifest or set(m.get("permissions",{}))!={"fire_trigger"}:
-            raise ValueError("Unexpected manifest or permissions")
+        # Compare semantic fields, not generated metadata or JSON formatting.
+        for key in ("id","version","name","author"):
+            if m["plugin"].get(key)!=expected_manifest["plugin"].get(key):
+                raise ValueError("Unexpected plugin identity")
+        if m.get("capabilities")!=expected_manifest.get("capabilities"):
+            raise ValueError("Unexpected capabilities")
+        if m.get("permissions")!=expected_manifest.get("permissions") or set(m.get("permissions",{}))!={"fire_trigger"}:
+            raise ValueError("Unexpected permissions")
+        if json.loads(m["config"]["schema"])!=json.loads(expected_manifest["config"]["schema"]):
+            raise ValueError("Unexpected config schema")
         if "requirements.txt" not in names: raise ValueError("Dependencies missing")
         for name in names:
             low=name.lower()
