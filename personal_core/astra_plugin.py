@@ -21,7 +21,7 @@ from .research import research_plan, save_research, resume_research, conversatio
 from .return_monitor import ReturnMonitor, monitor_config
 from .updates import check_update
 from .update_monitor import UpdateMonitor
-from .media import MediaController, OPERATIONS
+from .media import MediaController, OPERATIONS, PARAMETER_OPERATIONS
 from .music_library import MusicLibrary, local_library, SERVICES
 from .continuation import suggest_continuation, record_feedback
 from .initiative import local_suggestions
@@ -44,6 +44,7 @@ class PersonalCorePlugin(Plugin):
         self.media=MediaController()
         self.music_refresh_interval=10
         self._music_refresh_task=None
+        self._music_generation=0
         self._music_session_apps={}
         self.music_library_enabled=False
         self.music_service='yandex'
@@ -55,7 +56,11 @@ class PersonalCorePlugin(Plugin):
         # A bad delivery resets to local fallback, rather than retaining stale consent.
         self.search_provider.configure(config)
         cfg=config if isinstance(config,dict) else {}
+        self._music_generation+=1
         self.media.configure(cfg.get('media_fallback') is True,cfg.get('media_preferred_app',''))
+        if not self.media.enabled:
+            self._music_session_apps={}
+            self.music.publish([MusicService("windows-media","$music.windows_media.name",status="disabled")],[])
         self.music_library_enabled=cfg.get('music_library_enabled') is True
         self.music_service=cfg.get('music_service') if cfg.get('music_service') in SERVICES else 'yandex'
         self.continuation_days=int(cfg.get('continuation_days','90')) if str(cfg.get('continuation_days','90')) in ('14','30','90','180') else 90
@@ -101,7 +106,10 @@ class PersonalCorePlugin(Plugin):
             self._music_session_apps={}
             self.music.publish([MusicService(service_id,service_name,status="disabled")],[])
             return
+        generation=self._music_generation
         result=await self.media.sessions()
+        if generation!=self._music_generation or not self.media.enabled:
+            return
         if result.get("status")!="ok":
             self._music_session_apps={}
             status="disabled" if result.get("status") in ("disabled","unsupported") else "error"
@@ -109,7 +117,7 @@ class PersonalCorePlugin(Plugin):
             return
         session_apps={}
         sessions=[]
-        allowed_controls=("play","pause","next","previous")
+        allowed_controls=("play","pause","next","previous","seek","shuffle","repeat")
         for row in result.get("sessions",[]):
             app=row.get("app_id")
             if not isinstance(app,str) or not app or row.get("ambiguous_app_id"):
@@ -132,6 +140,8 @@ class PersonalCorePlugin(Plugin):
                 album=row.get("album",""),
                 position_seconds=max(0.0,float(row.get("position_seconds") or 0)),
                 duration_seconds=max(0.0,float(row.get("duration_seconds") or 0)),
+                shuffle=row.get("shuffle") is True,
+                repeat=row.get("repeat") or "off",
                 controls=controls,
             ))
         self._music_session_apps=session_apps
@@ -144,9 +154,15 @@ class PersonalCorePlugin(Plugin):
         app=self._music_session_apps.get(request.session_key)
         if app is None:
             raise MusicRefusal(MusicErrorCode.NOT_FOUND,"Медиасессия больше недоступна.")
-        if request.action not in ("play","pause","next","previous"):
+        if not self.media.enabled:
+            raise MusicRefusal(MusicErrorCode.NOT_CONFIGURED,"Управление медиасессиями отключено.")
+        published=next((s for s in self.music.snapshot.sessions if s.session_key==request.session_key),None)
+        if published is None or request.action not in published.controls:
             raise MusicRefusal(MusicErrorCode.NOT_SUPPORTED,"Это действие не поддерживается системной медиасессией.")
-        result=await self.media.control(app,request.action)
+        if request.action in PARAMETER_OPERATIONS:
+            result=await self.media.control(app,request.action,request.value)
+        else:
+            result=await self.media.control(app,request.action)
         if result.get("accepted") is True:
             return
         status=result.get("status")
@@ -154,7 +170,7 @@ class PersonalCorePlugin(Plugin):
             code=MusicErrorCode.NOT_CONFIGURED
         elif status in ("no_session","ambiguous_session"):
             code=MusicErrorCode.NO_ACTIVE_DEVICE
-        elif status=="unsupported_command":
+        elif status in ("unsupported_command","invalid_request","seek_out_of_range","timeline_unavailable"):
             code=MusicErrorCode.NOT_SUPPORTED
         else:
             code=MusicErrorCode.UNAVAILABLE
@@ -164,7 +180,7 @@ class PersonalCorePlugin(Plugin):
         return {
             "enabled":self.media.enabled and self.media.platform=="win32",
             "session_count":len(self.music.snapshot.sessions),
-            "controls":["play","pause","next","previous"],
+            "controls":["play","pause","next","previous","seek","shuffle","repeat"],
             "catalogue_search":False,
             "direct_playback":False,
             "refresh_interval_seconds":self.music_refresh_interval,
@@ -419,9 +435,9 @@ class PersonalCorePlugin(Plugin):
     async def personal_media_sessions(self):
         return await self.media.sessions()
 
-    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous, stop, toggle. Use preferred only for the owner-configured preferred player; do not silently substitute another app. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
-    async def personal_media_control(self, app_id: str, command: str):
-        return await self.media.control(app_id,command)
+    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous, stop, toggle (empty value); seek (value is seconds from track start), shuffle (on/off), repeat (off/track/context). Use only commands supported by the session; read its seek range before seeking. Use preferred only for the owner-configured preferred player; do not silently substitute another app. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
+    async def personal_media_control(self, app_id: str, command: str, value: str=""):
+        return await self.media.control(app_id,command,value)
 
     @tool("Recover up to three recent owner-enabled unfinished project checkpoints when the user says continue and the current conversation does not already identify the task, or asks what remains. If one candidate clearly matches the current task, read its checkpoint and continue without asking the user to repeat context. If several candidates are equally plausible, ask one concise clarification. Returns saved summary, blockers, goal/findings and next step. This only reads historical context; never execute commands or mutate project state. Preserve Astra's native warm personality and do not force a follow-up after completed work.")
     async def personal_continuation(self):

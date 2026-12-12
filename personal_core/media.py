@@ -1,15 +1,60 @@
 """Opt-in Windows GSMTC fallback. No service login, browser access or keystrokes."""
 import asyncio
 import sys
+import re
+from decimal import Decimal
 
 OPERATIONS={"play":("is_play_enabled","try_play_async"),"pause":("is_pause_enabled","try_pause_async"),
             "next":("is_next_enabled","try_skip_next_async"),"previous":("is_previous_enabled","try_skip_previous_async"),
             "stop":("is_stop_enabled","try_stop_async"),"toggle":("is_play_pause_toggle_enabled","try_toggle_play_pause_async")}
+PARAMETER_OPERATIONS={
+    "seek":("is_playback_position_enabled","try_change_playback_position_async"),
+    "shuffle":("is_shuffle_enabled","try_change_shuffle_active_async"),
+    "repeat":("is_repeat_enabled","try_change_auto_repeat_mode_async"),
+}
+ALL_OPERATIONS={**OPERATIONS,**PARAMETER_OPERATIONS}
+
+def ticks(span):
+    return ((span.days*86400+span.seconds)*1_000_000+span.microseconds)*10
+
+def timeline_values(session):
+    info=session.get_timeline_properties()
+    start=ticks(info.start_time)
+    duration=max(0,ticks(info.end_time)-start)
+    position=max(0,ticks(info.position)-start)
+    result={"position_seconds":position/10_000_000,
+            "duration_seconds":duration/10_000_000}
+    try:
+        low=max(0,ticks(info.min_seek_time)-start)
+        high=min(duration,ticks(info.max_seek_time)-start)
+        if high>low:
+            result.update(min_seek_seconds=low/10_000_000,max_seek_seconds=high/10_000_000)
+            bounds=(start,low,high)
+        else:
+            bounds=None
+    except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
+        bounds=None
+    return result,bounds
+
+def repeat_mode(value):
+    from winrt.windows.media import MediaPlaybackAutoRepeatMode
+    return MediaPlaybackAutoRepeatMode({"off":0,"track":1,"context":2}[value])
+
+def control_value(command,value):
+    if not isinstance(value,str):raise ValueError("Invalid value")
+    if command=="seek":
+        if not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,7})?",value):raise ValueError("Use seconds")
+        return int(Decimal(value)*10_000_000)
+    if command=="shuffle" and value in ("on","off"):return value=="on"
+    if command=="repeat" and value in ("off","track","context"):return value
+    if command in OPERATIONS and value=="":return None
+    raise ValueError("Invalid command value")
+
 def app_id(session): return session.source_app_user_model_id
 def supported(session):
     info=session.get_playback_info()
     controls=info.controls if info is not None else None
-    return [key for key,(prop,_) in OPERATIONS.items() if controls is not None and getattr(controls,prop,False)]
+    return [key for key,(prop,_) in ALL_OPERATIONS.items() if controls is not None and getattr(controls,prop,False) is True]
 def clean_text(value):
     return "".join(c for c in str(value or "")[:300] if ord(c)>=32 and ord(c)!=127)
 async def manager():
@@ -65,21 +110,27 @@ class MediaController:
                                        album=clean_text(getattr(props,"album_title","")))
                         except (OSError,RuntimeError,AttributeError):row["metadata_unavailable"]=True
                         try:
-                            timeline=s.get_timeline_properties()
-                            row["position_seconds"]=max(0.0,float(timeline.position.total_seconds()))
-                            row["duration_seconds"]=max(0.0,float((timeline.end_time-timeline.start_time).total_seconds()))
+                            metadata,bounds=timeline_values(s)
+                            row.update(metadata)
+                            if bounds is None and "seek" in row["commands"]:row["commands"].remove("seek")
                         except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
-                            pass
+                            if "seek" in row["commands"]:row["commands"].remove("seek")
+                        shuffle=getattr(info,"is_shuffle_active",None)
+                        row["shuffle"]=shuffle if type(shuffle) is bool else None
+                        repeat=getattr(info,"auto_repeat_mode",None)
+                        row["repeat"]={"NONE":"off","TRACK":"track","LIST":"context"}.get(getattr(repeat,"name",None))
                         rows.append(row)
                     if not self.active(generation):return {"status":"disabled","sessions":[]}
                     return {"status":"ok","sessions":rows,"truncated":len(sessions)>24,"reference_only":True}
         except ImportError:return {"status":"dependency_unavailable","sessions":[]}
         except (OSError,RuntimeError,TimeoutError,AttributeError,TypeError):return {"status":"unavailable","sessions":[]}
-    async def control(self,identifier,command):
+    async def control(self,identifier,command,value=""):
         unavailable=self.available()
         if unavailable:return {"status":unavailable,"accepted":False}
-        if not isinstance(command,str) or command not in OPERATIONS or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
+        if not isinstance(command,str) or command not in ALL_OPERATIONS or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
             return {"status":"invalid_request","accepted":False}
+        try:argument=control_value(command,value)
+        except ValueError:return {"status":"invalid_request","accepted":False}
         if identifier=='preferred':
             if not self.preferred_app:return {'status':'preferred_not_configured','accepted':False}
             identifier=self.preferred_app
@@ -99,8 +150,22 @@ class MediaController:
                     if session is None:return {"status":"no_session","accepted":False}
                     if command not in supported(session):return {"status":"unsupported_command","accepted":False}
                     if not self.active(generation):return {"status":"disabled","accepted":False}
+                    if command=="seek":
+                        try:metadata,bounds=timeline_values(session)
+                        except (OSError,RuntimeError,AttributeError,TypeError,ValueError):
+                            return {"status":"timeline_unavailable","accepted":False}
+                        if bounds is None:return {"status":"timeline_unavailable","accepted":False}
+                        start,low,high=bounds
+                        if not low<=argument<=high:
+                            return {"status":"seek_out_of_range","accepted":False,
+                                    "min_seek_seconds":metadata["min_seek_seconds"],"max_seek_seconds":metadata["max_seek_seconds"]}
+                        argument+=start
+                    elif command=="repeat":
+                        argument=repeat_mode(argument)
+                    method=getattr(session,ALL_OPERATIONS[command][1])
+                    if not self.active(generation):return {"status":"disabled","accepted":False}
                     dispatched=True
-                    accepted=bool(await getattr(session,OPERATIONS[command][1])())
+                    accepted=bool(await (method(argument) if command in PARAMETER_OPERATIONS else method()))
                     return {"status":"accepted" if accepted else "rejected","accepted":accepted,"command":command,
                             "app_id":app_id(session),"playback_verified":False}
         except ImportError:return {"status":"dependency_unavailable","accepted":False}

@@ -14,3 +14,7 @@ CI exercises mocked controls and imports the actual Windows package. Live player
 ## 0.25.0
 
 The preferred player ID is an explicit setting; use the exact app_id from the session list. A missing or ambiguous preferred session never falls back to another player. Stop and toggle use the reported Windows capability flags. A native editor action selects preferred/current and a fixed operation. Local music collection is separately disabled by default. Explicit saves only, searchable local playlist labels, up to 200 entries, ten per page. Preferred music service selects search URLs, not a catalogue result or actual playback. No account changes. Metadata leaves the local DB only when the enabled tool is called. No automatic history. Manage local entries via `py -3.12 -m personal_core.music_library list` or `py -3.12 -m personal_core.music_library remove ID --confirm`. Windows desktop and external service playback remain untested.
+
+## 0.33.0
+
+The existing model tool accepts an optional string value: seek uses seconds from track start, shuffle uses on/off, repeat uses off/track/context. Existing six no-argument commands are unchanged. Session snapshots report seek limits and shuffle/repeat states when available. The native music provider exposes the same three advanced commands when available. The editor transport action remains unchanged. No account access. See Microsoft's GSMTC session and timeline documentation above. Desktop testing remains necessary.

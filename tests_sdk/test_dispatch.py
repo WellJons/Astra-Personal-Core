@@ -80,6 +80,7 @@ class DispatchTest(unittest.TestCase):
                 check.assert_called_once_with(__version__)
             self.assertEqual(h.call_tool("personal_media_sessions").json["status"],"disabled")
             self.assertEqual(h.call_tool("personal_media_control",app_id="current",command="pause").json["status"],"disabled")
+            self.assertEqual(h.call_tool("personal_media_control",app_id="current",command="seek",value="60").json["status"],"disabled")
             with patch("personal_core.astra_plugin.suggest_continuation",return_value={"status":"ok","candidates":[{"alias":"demo","revision":2}]}) as propose:
                 self.assertEqual(h.call_tool("personal_continuation").json["candidates"][0]["alias"],"demo")
                 propose.assert_called_once_with(90)

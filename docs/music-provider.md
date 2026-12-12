@@ -23,3 +23,7 @@ Astra can route those controls to the exact app session that was published. Ambi
 - On non-Windows platforms the provider reports itself disabled and publishes no sessions.
 
 This is a native media-session bridge, not full parity with a service-specific Music Controller plugin.
+
+## 0.33.0
+
+The provider now exposes seek, shuffle and repeat only when the exact Windows session supports them. Seek uses seconds from track start (including nonzero Windows start timestamps) and is constrained by the live seek interval. Native actions are checked against the last published session before dispatch; the Windows controller rechecks capability and exact target. On configuration changes, older asynchronous snapshots cannot republish disabled sessions. No streaming login or additional permission.

@@ -47,3 +47,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.32.0 candidate: the official music_provider capability now publishes Windows system media sessions into Astra's native music hub and routes play/pause/next/previous to the exact reported app session. It is gated by the existing Media fallback opt-in, uses no account credentials and adds no permission. Search, catalogue playback and live desktop acceptance remain out of scope. Bundle checks now enforce manifest/module version equality. Overall estimate 78%.
 
 0.32.0 preflight follow-up: synchronized the installation readiness capability allowlist with the native provider and added version equality checks before staging, plus negative tests for stale versions and capabilities. No readiness points awarded for correcting checks.
+
+0.33.0 candidate: native media provider and fallback expose seek, shuffle and repeat if supported by Windows, with relative timeline conversion and stale snapshot protection. Music Controller replacement estimated at 82% (account integration and installed-desktop acceptance outstanding); overall estimate 78–79%. No new host permission or change to persona.

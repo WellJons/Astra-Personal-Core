@@ -1,4 +1,6 @@
 import unittest,sys
+from datetime import timedelta
+from unittest.mock import patch
 from unittest.mock import AsyncMock,Mock
 from types import SimpleNamespace
 from personal_core.media import MediaController
@@ -62,6 +64,46 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await c.control("current","stop"))["accepted"])
         self.assertTrue((await c.control("current","toggle"))["accepted"])
         s.try_stop_async.assert_awaited_once();s.try_toggle_play_pause_async.assert_awaited_once()
+    async def test_parameter_controls_and_relative_timeline(self):
+        p=player("A");q=player("B")
+        info=p.get_playback_info()
+        info.controls.is_playback_position_enabled=True
+        info.controls.is_shuffle_enabled=True
+        info.controls.is_repeat_enabled=True
+        info.is_shuffle_active=False
+        info.auto_repeat_mode=SimpleNamespace(name="TRACK")
+        p.get_timeline_properties.return_value=SimpleNamespace(
+            position=timedelta(seconds=40), start_time=timedelta(seconds=10),
+            end_time=timedelta(seconds=190), min_seek_time=timedelta(seconds=15),
+            max_seek_time=timedelta(seconds=185))
+        p.try_change_playback_position_async=AsyncMock(return_value=True)
+        p.try_change_shuffle_active_async=AsyncMock(return_value=True)
+        p.try_change_auto_repeat_mode_async=AsyncMock(return_value=True)
+        c,_=self.controller([p,q]);c.configure(True)
+        row=(await c.sessions())["sessions"][0]
+        self.assertEqual(row["position_seconds"],30)
+        self.assertEqual(row["duration_seconds"],180)
+        self.assertEqual(row["max_seek_seconds"],175)
+        self.assertEqual(row["repeat"],"track")
+        self.assertFalse(row["shuffle"])
+        self.assertTrue({"seek","shuffle","repeat"}.issubset(row["commands"]))
+        self.assertTrue((await c.control("A","seek","60.5"))["accepted"])
+        p.try_change_playback_position_async.assert_awaited_once_with(705_000_000)
+        self.assertTrue((await c.control("A","shuffle","off"))["accepted"])
+        p.try_change_shuffle_active_async.assert_awaited_once_with(False)
+        with patch("personal_core.media.repeat_mode",return_value=2) as mode:
+            self.assertTrue((await c.control("A","repeat","context"))["accepted"])
+            mode.assert_called_once_with("context")
+        p.try_change_auto_repeat_mode_async.assert_awaited_once_with(2)
+        for value in ("-1","1.5.2","", "NaN"):
+            self.assertEqual((await c.control("A","seek",value))["status"],"invalid_request")
+        self.assertEqual((await c.control("A","seek","180"))["status"],"seek_out_of_range")
+        self.assertEqual((await c.control("B","seek","60"))["status"],"unsupported_command")
+        self.assertEqual((await c.control("A","shuffle","maybe"))["status"],"invalid_request")
+        self.assertEqual((await c.control("A","play","unexpected"))["status"],"invalid_request")
+        p.try_change_playback_position_async.assert_awaited_once()
+        p.try_play_async.assert_not_awaited()
+
     async def test_empty(self):
         c,_=self.controller([]);c.configure(True)
         self.assertEqual((await c.sessions())["sessions"],[])
@@ -70,3 +112,5 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
     async def test_real_import(self):
         from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager
         self.assertTrue(callable(GlobalSystemMediaTransportControlsSessionManager.request_async))
+        from personal_core.media import repeat_mode
+        self.assertEqual(int(repeat_mode("context")),2)

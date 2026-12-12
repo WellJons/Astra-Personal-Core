@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.33.0
+- Added native seek, shuffle and repeat support through Windows media sessions and the native Astra music provider, with capability/seek-range checks and stale snapshot protection. Existing basic transport remains available.
+- Synchronized the installation preflight with the music capability and reject runtime/manifest mismatches before staging.
+
 ## 0.32.0
 - Added the official Astra music_provider capability for Windows system media sessions. The native music hub can show current title/artist/album and control play, pause, next and previous when Media fallback is enabled.
 - No account login, browser scraping, catalogue search, or direct service playback is claimed; those stay unavailable until an official service adapter is configured.
