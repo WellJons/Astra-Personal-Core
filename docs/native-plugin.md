@@ -11,6 +11,7 @@ py -3.12 -m personal_core.profile set language ru
 py -3.12 -m personal_core.profile set detail balanced
 py -3.12 -m personal_core.profile set commands single_line
 py -3.12 -m personal_core.profile set initiative suggest
+py -3.12 -m personal_core.profile set work_continuation same_turn
 py -3.12 -m personal_core.profile set diagnostics on
 ```
 

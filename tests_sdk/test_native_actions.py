@@ -24,11 +24,12 @@ class NativeActionsTest(unittest.TestCase):
             result=h.execute_action("diagnostic_preview_action",scenario="linux-health")
             self.assertFalse(result.result is None)
     def test_continuation_and_personal_defaults(self):
-        with patch("personal_core.astra_plugin.public_preferences",return_value=DEFAULTS),Harness(PersonalCorePlugin()).with_config({"native_profile":True,"language":"ru","detail":"balanced","commands":"single_line","initiative":"suggest","work_continuation":"same_turn","continuation_days":"30"}) as h:
+        with patch("personal_core.astra_plugin.public_preferences",return_value=DEFAULTS),patch("personal_core.astra_plugin.suggest_continuation",return_value={"status":"ok","candidates":[]}) as suggest,Harness(PersonalCorePlugin()).with_config({"native_profile":True,"language":"ru","detail":"balanced","commands":"single_line","initiative":"suggest","work_continuation":"same_turn","continuation_days":"30"}) as h:
             p=h.call_tool("personal_preferences").json
             self.assertEqual(p["preferences"]["commands"],"single_line")
             self.assertEqual(p["preferences"]["work_continuation"],"same_turn")
-            self.assertEqual(h.plugin.continuation_days,30)
+            h.call_tool("personal_continuation")
+            suggest.assert_called_once_with(30)
     def test_no_diagnostics_consent_from_native_config(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS),patch("personal_core.astra_plugin.snapshot") as snapshot,Harness(PersonalCorePlugin()).with_config({"native_profile":True,"diagnostics":"on"}) as h:
             self.assertEqual(h.call_tool("personal_system_snapshot").json["status"],"disabled")
