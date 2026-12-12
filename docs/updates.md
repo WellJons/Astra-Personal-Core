@@ -1,9 +1,17 @@
-# Private updates without SSH
+# GitHub updates without SSH or public Astra store
 
-Owner decision: Personal Core is for private use only. No official registry submission or publishing workflow. Build and release jobs are gated on repository visibility being private. Repository visibility itself must be changed in GitHub Settings by the owner; a workflow guard cannot make the repository private. Previously public source, releases and workflow artifacts may remain accessible until visibility changes, and earlier third-party copies cannot be recalled.
+Owner decision: keep the GitHub repository public for easier development and downloads; do not list Personal Core in the Astra catalogue. Public release assets can be downloaded by anyone. No local profile, database, client data or credentials belong in the repository or release.
 
-Once private, each new version on main is tested and published as local-vX.Y.Z in the private repository. Download the bundle via your authenticated GitHub session; verify SHA256SUMS.txt and the official astra-plugin verify command, then import using the normal Astra UI. Use the same ID astra-personal-core. Do not copy tokens into Astra or the repository.
+The CI builds and tests the existing astra-personal-core ID, then publishes each new local-vX.Y.Z release once. Existing releases are not replaced. The official store publication pipeline is removed.
 
-Official documentation: https://github.com/mihailinl/AstraPlugins/blob/HEAD/docs/en/5-publish/local-install.md . A manually imported plugin is not eligible for native automatic store updates. A private download channel is not a silent installer. Never modify Astra plugin directories, trust metadata, or grant settings to simulate a store installation. An authenticated local downloader may stage a verified package; installation remains a separate supported action.
+https://github.com/WellJons/Astra-Personal-Core/releases
 
-No public listing was submitted. No registry identity migration is needed. The GitHub account or its local credential helper must already be authorized to access this repository.
+Version 0.17.0 adds personal_check_update and a manual/native-editor check action. They check a fixed GitHub API endpoint without a token, compare numeric versions and return the exact download link and expected SHA-256 from the release metadata. They do not download or install; no arbitrary URLs or queries. Configure a native scheduled command if desired; automatic notifications require a supported result condition or later trigger wiring.
+
+From a source checkout, a local operator can stage a verified package using the installed trusted official CLI:
+```powershell
+py -3.12 -m personal_core.updates --installed 0.16.0 --download
+```
+Use the actual installed version. The downloader validates release metadata, byte limits, GitHub asset digests, checksum, manifest ID/version and permission allowlist, then runs the trusted local astra-plugin verify. It does not execute bundle contents, install updates, alter installed files or write credentials. Import the verified bundle through Astra's UI. GitHub-hosted hashes are integrity checks, not independent code signing or an Astra registry attestation.
+
+Official documentation: https://github.com/mihailinl/AstraPlugins/blob/HEAD/docs/en/5-publish/local-install.md . A manually imported plugin is not eligible for native automatic store updates. No silent installation or trust changes. No registry identity migration. Actual live download and import require desktop testing.

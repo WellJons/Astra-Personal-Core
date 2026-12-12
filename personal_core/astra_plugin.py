@@ -15,6 +15,8 @@ from .companion import music_search_link, idle_snapshot, initiative_hint, Return
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint
 from .research import research_plan, save_research, resume_research, conversation_policy
 from .return_monitor import ReturnMonitor, monitor_config
+from .updates import check_update
+from . import __version__
 
 class PersonalCorePlugin(Plugin):
     def __init__(self):
@@ -220,9 +222,17 @@ class PersonalCorePlugin(Plugin):
         try: return await asyncio.to_thread(resume_research,alias)
         except (ValueError,OSError,RuntimeError): return {"status":"unavailable"}
 
+    @tool("Check for a newer stable Personal Core local-import release on its fixed public GitHub repository. Call when the user asks about updates. Sends no user query or credentials, does not download, install, or modify Astra. Return the actual status and link, not a claim that an update was installed.")
+    async def personal_check_update(self):
+        return await asyncio.to_thread(check_update,__version__)
+
+    @action("Personal Core: check GitHub update", ai_available=False)
+    async def check_update_action(self,**_):
+        return await asyncio.to_thread(check_update,__version__)
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.16.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return"]}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return"]}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

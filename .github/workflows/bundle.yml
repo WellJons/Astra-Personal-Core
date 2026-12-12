@@ -4,7 +4,6 @@ permissions:
   contents: read
 jobs:
   package:
-    if: github.event.repository.private == true
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -65,7 +64,7 @@ jobs:
   publish-local:
     name: Publish verified local-import release
     needs: package
-    if: github.event.repository.private == true && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -84,7 +83,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq '.private')" == true ]] || { echo 'Repository must remain private'; exit 1; }
           cd dist
           mapfile -t bundles < <(find . -maxdepth 1 -type f -name '*.astraplugin' -printf '%f\n')
           [[ "${#bundles[@]}" == 1 ]]
