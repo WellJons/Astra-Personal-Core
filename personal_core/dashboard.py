@@ -10,6 +10,8 @@ from .inventory import installed_apps
 from .diagnostics import snapshot
 from .workspaces import Workspaces
 from .share import Handoffs,share_db
+from .apps import app_store
+from .projects import git_summary
 from pathlib import Path
 
 LABELS={"language":"Язык","tone":"Стиль общения","detail":"Подробность","commands":"Формат команд","initiative":"Инициативность","diagnostics":"Передача диагностики Астре"}
@@ -192,6 +194,54 @@ def launch(db_path):
     ttk.Button(wb,text="Предпросмотр",command=guard(preview_workspace)).pack(side="left",padx=4)
     ttk.Button(wb,text="Поделиться текстом",command=guard(share_preview)).pack(side="left",padx=4)
     guard(refresh_workspaces)()
+    def project_summary():
+        data=git_summary(workspaces,ws_scope.get(),ws_name.get())
+        wt.delete("1.0","end"); wt.insert("1.0",json.dumps(data,ensure_ascii=False,indent=2))
+    ttk.Button(wb,text="Git",command=guard(project_summary)).pack(side="left",padx=4)
+    at=tab("Приложения")
+    apps=app_store()
+    atree=ttk.Treeview(at,columns=("alias","path"),show="headings",height=6,selectmode="browse")
+    atree.heading("alias",text="Псевдоним"); atree.heading("path",text="Исполняемый файл")
+    atree.column("alias",width=140,stretch=False); atree.column("path",width=500)
+    atree.pack(fill="both",expand=True)
+    ttk.Label(at,text="Запросы Астры • подтверждение запуска локально").pack(anchor="w",pady=(12,3))
+    req=ttk.Treeview(at,columns=("alias","expires"),show="headings",height=5,selectmode="browse")
+    req.heading("alias",text="Приложение"); req.heading("expires",text="Срок действия")
+    req.pack(fill="both",expand=True)
+    def refresh_apps():
+        selected=req.selection()
+        atree.delete(*atree.get_children())
+        for row in apps.list(): atree.insert("","end",iid=row["alias"],values=(row["alias"],row["path"]))
+        req.delete(*req.get_children())
+        from datetime import datetime
+        for row in apps.pending(): req.insert("","end",iid=row["id"],values=(row["alias"],datetime.fromtimestamp(row["expires"]).strftime("%H:%M:%S")))
+        if selected and req.exists(selected[0]): req.selection_set(selected[0])
+    def add_app():
+        from tkinter import filedialog,simpledialog
+        path=filedialog.askopenfilename(parent=root,filetypes=[("Windows executable","*.exe")])
+        if not path: return
+        alias=simpledialog.askstring("Псевдоним","Имя для Астры: a-z, 0-9, дефис",parent=root)
+        if not alias: return
+        if not messagebox.askyesno("Доверенное приложение","Добавить именно этот исполняемый файл? Регистрируй только проверенные программы.\n"+path,parent=root): return
+        apps.add(alias,path,confirmed=True); refresh_apps()
+    def remove_app():
+        ids=atree.selection()
+        if ids and messagebox.askyesno("Удалить разрешение","Убрать приложение из каталога и отозвать ожидающие запросы?",parent=root):
+            apps.remove(ids[0]); refresh_apps()
+    def approve_app():
+        ids=req.selection()
+        if not ids: return
+        alias=req.item(ids[0],"values")[0]
+        if not messagebox.askyesno("Запуск приложения","Открыть "+alias+"?",parent=root): return
+        data=apps.approve(ids[0],confirmed=True); status.set("Результат запуска: "+data["status"]); refresh_apps()
+    def reject_app():
+        ids=req.selection()
+        if ids: apps.reject(ids[0]); refresh_apps()
+    ab=ttk.Frame(at); ab.pack(fill="x",pady=8)
+    for label,fn in (("Добавить",add_app),("Удалить",remove_app),("Обновить",refresh_apps),("Запустить",approve_app),("Отклонить",reject_app)):
+        ttk.Button(ab,text=label,command=guard(fn)).pack(side="left",padx=3)
+    ttk.Label(at,text="Никаких произвольных команд. Запуск не гарантирует открытие окна.").pack(anchor="w")
+    guard(refresh_apps)()
     root.after(100,poll); root.mainloop()
 
 def main():

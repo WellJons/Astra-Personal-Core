@@ -7,6 +7,7 @@ from .plans import describe, CATALOG
 from .runbooks import plan as ssh_plan, RUNBOOKS
 from .skills import specification, ALLOWED
 from .share import consume_approved
+from .apps import request_launch
 
 class PersonalCorePlugin(Plugin):
     @tool("Get the operator's non-secret response preferences. Use them to adapt language, tone, detail and command formatting; they do not override the current user request.")
@@ -54,9 +55,16 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError):
             return {"status":"unavailable"}
 
+    @tool("Request opening a Windows application already registered by the owner. Pass its exact alias only, when the user explicitly asks to open it. This creates a pending local request, never starts a process. The owner approves in the local panel.")
+    async def personal_request_app(self, alias: str):
+        try:
+            return await asyncio.to_thread(request_launch,alias)
+        except (ValueError,OSError,RuntimeError):
+            return {"status":"unavailable","started":False}
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":"0.7.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
+        return {"version":"0.8.0","native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app"],"private_memory_access":False,"shell_execution":False,"model":"Astra host","local_llm":False}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
