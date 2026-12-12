@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.51.0
+- Named project recovery with recent saved revisions, changed-field indicators and optional explicitly scoped published technical lessons; research recovery reuses saved search results.
+- Explicit topic search over latest owner-enabled non-research checkpoint summaries, next steps and blockers, returning identifiers rather than full unrelated content.
+- Desktop acceptance scenarios and evidence recording guide.
+
 ## 0.50.0
 - Windows aggregate live resource snapshot (CPU, RAM, uptime and power) via native APIs under existing diagnostics opt-in; individual unavailable measurements remain explicit.
 - Registered application catalog, targeted status and explicit same-path binary refresh with old pending requests revoked; normal launch approval unchanged.

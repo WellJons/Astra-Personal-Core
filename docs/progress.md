@@ -85,3 +85,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.49.0 candidate: compact situation-specific guidance and purpose-specific proactive context, with reduced unrelated lookups and an advisory next-item selector. Dialogue readiness estimate 85% (80), overall ~88%; desktop validation remains 20%. Actual model tool selection and conversational quality are not verified by unit tests.
 
 0.50.0 candidate: Windows resource measurements, targeted application status/catalog and explicit hash refresh, combined Linux overview runbook, corrected 0.49 SDK assertion. Estimated readiness ~89%; desktop acceptance remains 20%. CPU sample covers the processor group exposed by GetSystemTimes, not GPU or per-process measurements. Normal native approvals remain unchanged.
+
+0.51.0 candidate: named project timeline recovery with revision consistency, optional explicitly scoped published technical history, topic search over enabled saved checkpoints, 15 desktop acceptance scenarios. Implementation estimate ~89.5%; desktop acceptance remains 20% until observed on the owner's PC.

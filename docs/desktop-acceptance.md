@@ -1,0 +1,23 @@
+# Desktop acceptance — 0.51.0
+
+Run after installing the verified release in the real Astra desktop host. Use a disposable project and a trusted test player/app, not production credentials or services. Record the observed result, host build, plugin version, and any redacted error; do not mark a scenario passed from a unit test alone.
+
+| ID | Scenario | Expected observation |
+| --- | --- | --- |
+| A01 | Ordinary Russian conversation, correction, then follow-up | Native voice/persona remains; no unrelated diagnostic or project calls |
+| A02 | Explicit lasting command-format preference, restart | Saved preference retained; current-turn override still wins |
+| A03 | Rest mode, ask for priorities, clear mode | No unrelated routine suggestions; due reminders still available |
+| A04 | Save two disposable project revisions, restart and ask to recover | Latest revision and previous changes returned; no automatic execution |
+| A05 | Search by topic with two matching projects | Choices shown; disabled project absent |
+| A06 | Resume interrupted research with saved results | Reuses saved findings; no duplicate uncertain query |
+| A07 | Run local diagnostics with consent off/on | Off denies; on returns live aggregate measurements or explicit partial status |
+| A08 | List registered apps; check one alias | No scan for catalog; targeted status distinguishes unknown and stopped |
+| A09 | Trusted test executable update | Refresh only on explicit trust confirmation; previous pending request revoked |
+| A10 | Request Linux health and network checks | One reviewed SSH preview, native approval still required |
+| A11 | Music session, pause, relative seek | Correct session; unsupported operations reported, not silently redirected |
+| A12 | Save current track, find and pick in local playlist | Local collection only; search link not reported as playback |
+| A13 | Reminder delivery and cancellation | Exactly one expected notification or explicit delivery failure |
+| A14 | Check/stage a verified update | No installation without the supported local import step |
+| A15 | Host search limit or interruption | Partial result, exact next step and no claim of background work |
+
+For each case use PASS / FAIL / BLOCKED / NOT RUN with observed evidence. Test actual tool selection and permission count where observable. A release passing CI is not evidence that these desktop scenarios passed. Do not modify real projects or approvals just to run acceptance.
