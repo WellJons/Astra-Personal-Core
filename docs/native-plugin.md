@@ -1,0 +1,34 @@
+# Native Personal Core plugin (0.3.0)
+
+Official Python SDK 0.6.5, `Plugin` and `@tool`, manifest capability `tools`. Reference: https://pypi.org/project/astra-plugin-sdk/0.6.5/ and https://github.com/mihailinl/AstraPlugins/tree/master/examples/text-utils (upstream branch may change).
+
+This plugin does NOT call another model or the Edward bridge. Astra invokes tools during its normal subscription-backed conversation. It does not declare host permissions, background triggers or a client capability. The operating system still trusts its process; no SDK sandbox is assumed.
+
+Local configuration, outside the repository:
+
+```powershell
+py -3.12 -m personal_core.profile set language ru
+py -3.12 -m personal_core.profile set tone friendly
+py -3.12 -m personal_core.profile set detail balanced
+py -3.12 -m personal_core.profile set commands single_line
+py -3.12 -m personal_core.profile set initiative suggest
+py -3.12 -m personal_core.profile set diagnostics on
+```
+
+The last setting explicitly allows basic OS/disk metrics to be returned to Astra and potentially processed in the cloud. Default off. No hostname, username, file names, raw memory or credentials in tool results. Reset or edit settings locally. The model cannot change them through this plugin.
+
+Read-only local sysadmin:
+```powershell
+py -3.12 -m personal_core.sysadmin snapshot
+py -3.12 -m personal_core.sysadmin tcp 127.0.0.1 8765
+```
+
+TCP tests only one explicit numeric address and port; not a model tool. Do not equate TCP success with service health.
+
+Testing:
+```powershell
+py -3.12 -m pip install -r requirements.txt
+py -3.12 -m unittest discover -s tests_sdk -v
+```
+
+Plugin manifest and entrypoint are prepared; actual bundle/build/install/registration on Astra Desktop and tool dispatch through daemon still need testing. Do not enable client/send_chat_message permissions. SDK imports and method tests are not proof of actual host integration. No automatic context injection: preferences are available only when Astra calls the tool. A later phase may add host-supported context features if verified.
