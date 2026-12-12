@@ -21,6 +21,12 @@ On continue, Astra should use the current conversation first. If the active task
 
 If a task hits a limit, the correct behavior is to provide the useful partial result, state the actual blocker, and give the precise next step. Do not pretend the task continued in the background.
 
+## 0.38.0 proactive continuation
+
+The new `personal_proactive_brief` tool aggregates only local saved state: up to three active project/research candidates, a small prioritized reminder list, and evidence-backed routine proposals. It reports whether reminder delivery is currently configured. It does not browse, resume a project, execute a skill, create a reminder or send a notification.
+
+Model guidance calls this brief once when the user asks to continue or asks what needs attention and no single target is clear. If the user names a project, resolve that project directly. Do not call the brief for casual conversation or a completed task, and present only the relevant next step rather than dumping every result.
+
 ## 0.31.0 conversation rhythm
 
 The model-facing guidance now makes several expectations explicit: a short “continue” resumes the active task and should lead to actual work, not a status-only answer; several coherent safe steps should be completed before stopping; casual conversation should remain casual rather than becoming a checklist; and progress reports should appear at meaningful milestones instead of repeating after every micro-change. When a search limit is reached, preserve findings already obtained, distinguish a provider quota from the host deadline, and explain the next concrete step. These remain model-facing instructions: the plugin cannot force Astra to call a tool or extend a host deadline.

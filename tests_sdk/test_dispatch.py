@@ -8,7 +8,7 @@ from personal_core import __version__
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value=DEFAULTS|{"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_dialogue_guidance","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -107,6 +107,14 @@ class DispatchTest(unittest.TestCase):
             with patch("personal_core.astra_plugin.local_feedback",return_value={"status":"saved","saved":True}) as feedback:
                 self.assertTrue(h.call_tool("personal_initiative_feedback",scope="work",suggestion_id="routine:system.info",decision="dismiss").json["saved"])
                 feedback.assert_called_once_with("work","routine:system.info","dismiss")
+            with patch("personal_core.astra_plugin.local_proactive_brief") as brief:
+                brief.return_value={"status":"ok","projects":[],"reminders":[],"routine_suggestions":[],"network_called":False,"auto_execute":False}
+                r=h.call_tool("personal_proactive_brief").json
+                self.assertEqual(r["status"],"ok")
+                self.assertFalse(r["network_called"])
+                self.assertFalse(r["auto_execute"])
+                self.assertIn("reminder_delivery",r)
+                brief.assert_called_once_with()
             with patch("personal_core.astra_plugin.local_reminders") as reminders:
                 reminders.return_value.add.return_value={"status":"saved","id":"a"*32}
                 r=h.call_tool("personal_reminder_add",scope="work",title="Check archive",due_at="2026-12-13T09:00:00+07:00").json

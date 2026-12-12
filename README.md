@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.38.0
+- Added a read-only proactive brief combining active project/research checkpoints, pending and uncertain reminders, and evidence-backed routine suggestions.
+- Astra is guided to consult it only when the user asks to continue/what needs attention and no single target is clear; named projects use direct resolution, and casual chat is not interrupted.
+- The brief uses local saved state only: no web calls, auto-resume, command execution, notification or scheduling.
+
 ## 0.37.0
 - Optional direct native voice for reminders, with saved-command precedence and shared greeting/reminder speech slot. Shorter greetings without forced closing questions. Preserves Windows SQLite migration-test fix.
 
