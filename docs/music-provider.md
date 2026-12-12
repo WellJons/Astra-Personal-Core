@@ -36,3 +36,7 @@ With local music library enabled, list playlist names/counts and move a selected
 
 ## 0.48.0 local collection
 Search supports terms across artist/title/playlist, with exact and phrase matches ranked ahead of newer entries. Random selection includes all matching entries (up to the collection limit), optionally excluding a selected ID. Rename preserves track IDs and refuses collisions with another playlist. All actions remain local; no account changes, catalogue verification or playback from a search URL.
+
+
+## 0.55.0 native-first playback
+Use Astra's native direct music tools where available. Otherwise personal_music_play_request prepares a supported service search URL plus exact expected metadata from a requested title/artist or saved track ID. The host can use its existing authorized browser/app tools to inspect results and start the requested track. The plugin does not itself call those tools. personal_music_verify reads one selected GSMTC session; title+artist and PLAYING indicate matching reported playback, not audible sound or verification of a browser's service. Title-only matches are weaker. No automatic clicking, login, payment or retry. Native browser capability, service search routes and actual playback require desktop acceptance.

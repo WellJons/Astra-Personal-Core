@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.55.0
+- Native-first playback handoff for a requested title/artist or exact saved track ID, using the configured service unless explicitly overridden.
+- Targeted Windows playback verification with title/artist and reported playing state, distinguishing title-only matches, mismatches and unavailable metadata.
+- No separate streaming login, new host permissions or duplicate desktop controller; actual native browser/app interaction depends on installed host capabilities.
+
 ## 0.54.0
 - Targeted media snapshots for the current, preferred or exact known player; avoid unrelated metadata lookups and reject ambiguous targets.
 - Saving the current track reads only the current media session.

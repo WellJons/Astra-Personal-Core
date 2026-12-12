@@ -67,6 +67,13 @@ class MusicLibrary:
                 "total_matches":len(rows),"next_offset":offset+PAGE if len(rows)>offset+PAGE else None,
                 "service":service,"reference_only":True,"starts_playback":False,"catalogue_searched":False}
 
+    def get(self,ident,service="yandex"):
+        if type(ident) is not int or not 1<=ident<=2**63-1 or service not in SERVICES:
+            raise ValueError("Invalid track ID or service")
+        with self.store.connect() as db:
+            row=db.execute("SELECT id,title,artist,playlist,created_at FROM music_tracks WHERE id=?",(ident,)).fetchone()
+        return self._track(row,service) if row is not None else None
+
     def pick(self,query="",playlist="",exclude_id=0,service="yandex"):
         if type(exclude_id) is not int or not 0<=exclude_id<=2**63-1 or service not in SERVICES:
             raise ValueError("Invalid music selection")

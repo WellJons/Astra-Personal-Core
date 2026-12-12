@@ -60,6 +60,12 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.lib.find(playlist="rest")["tracks"][0]["id"],b)
         self.assertEqual(self.lib.rename_playlist("New","New")["status"],"unchanged")
 
+    def test_exact_saved_track(self):
+        ident=self.lib.add("Track","Artist","Focus")["id"]
+        self.assertEqual(self.lib.get(ident,"spotify")["title"],"Track")
+        self.assertIsNone(self.lib.get(ident+1))
+        with self.assertRaises(ValueError):self.lib.get(True)
+
     def test_bad_arguments(self):
         for title in ("","x\nsecret","x"*141):
             with self.assertRaises(ValueError):self.lib.add(title)
