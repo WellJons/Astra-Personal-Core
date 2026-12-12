@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+import ctypes
 from .store import Store
 from .profile import config_dir
 
@@ -17,6 +18,68 @@ NAME=re.compile(r"[a-z][a-z0-9-]{1,47}\Z")
 BLOCKED={"cmd.exe","powershell.exe","pwsh.exe","wscript.exe","cscript.exe","mshta.exe","rundll32.exe","regsvr32.exe","msiexec.exe","schtasks.exe","runas.exe","python.exe","pythonw.exe","py.exe","bash.exe","wsl.exe","ssh.exe","curl.exe","certutil.exe","reg.exe","sc.exe","net.exe","taskkill.exe","wmic.exe","wt.exe","explorer.exe","conhost.exe","node.exe","java.exe","javaw.exe"}
 def validate_name(name):
     if not isinstance(name,str) or not NAME.fullmatch(name): raise ValueError("Invalid app alias")
+def enumerate_registered_processes(names):
+    """Query image paths only for process names in the owner's app allowlist."""
+    if sys.platform != "win32":
+        return {"status":"unsupported","processes":[],"unverified":[]}
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize",ctypes.c_ulong),("cntUsage",ctypes.c_ulong),
+            ("th32ProcessID",ctypes.c_ulong),("th32DefaultHeapID",ctypes.c_size_t),
+            ("th32ModuleID",ctypes.c_ulong),("cntThreads",ctypes.c_ulong),
+            ("th32ParentProcessID",ctypes.c_ulong),("pcPriClassBase",ctypes.c_long),
+            ("dwFlags",ctypes.c_ulong),("szExeFile",ctypes.c_wchar*260)
+        ]
+    kernel=ctypes.WinDLL("kernel32",use_last_error=True)
+    snapshot=kernel.CreateToolhelp32Snapshot
+    snapshot.argtypes=[ctypes.c_ulong,ctypes.c_ulong]
+    snapshot.restype=ctypes.c_void_p
+    first=kernel.Process32FirstW
+    first.argtypes=[ctypes.c_void_p,ctypes.POINTER(PROCESSENTRY32W)]
+    first.restype=ctypes.c_int
+    nxt=kernel.Process32NextW
+    nxt.argtypes=[ctypes.c_void_p,ctypes.POINTER(PROCESSENTRY32W)]
+    nxt.restype=ctypes.c_int
+    open_process=kernel.OpenProcess
+    open_process.argtypes=[ctypes.c_ulong,ctypes.c_int,ctypes.c_ulong]
+    open_process.restype=ctypes.c_void_p
+    query=kernel.QueryFullProcessImageNameW
+    query.argtypes=[ctypes.c_void_p,ctypes.c_ulong,ctypes.c_wchar_p,ctypes.POINTER(ctypes.c_ulong)]
+    query.restype=ctypes.c_int
+    close=kernel.CloseHandle
+    close.argtypes=[ctypes.c_void_p]
+    close.restype=ctypes.c_int
+    wanted={name.casefold() for name in names}
+    handle=snapshot(0x00000002,0)
+    if handle in (None,0,ctypes.c_void_p(-1).value):
+        return {"status":"unavailable","error":"process_snapshot_failed","processes":[],"unverified":[]}
+    processes=[]
+    unverified=[]
+    try:
+        entry=PROCESSENTRY32W()
+        entry.dwSize=ctypes.sizeof(entry)
+        ok=first(handle,ctypes.byref(entry))
+        while ok:
+            if entry.szExeFile.casefold() in wanted:
+                pid=int(entry.th32ProcessID)
+                proc=open_process(0x1000,0,pid)
+                if not proc:
+                    unverified.append({"pid":pid,"name":entry.szExeFile})
+                else:
+                    try:
+                        buffer=ctypes.create_unicode_buffer(32768)
+                        size=ctypes.c_ulong(len(buffer))
+                        if query(proc,0,buffer,ctypes.byref(size)):
+                            processes.append({"pid":pid,"path":buffer.value})
+                        else:
+                            unverified.append({"pid":pid,"name":entry.szExeFile})
+                    finally:
+                        close(proc)
+            ok=nxt(handle,ctypes.byref(entry))
+    finally:
+        close(handle)
+    return {"status":"ok","processes":processes,"unverified":unverified}
+
 def identity(path):
     p=Path(path).expanduser()
     if not p.is_absolute() or p.suffix.casefold()!=".exe" or p.name.casefold() in BLOCKED:
@@ -52,6 +115,54 @@ class Apps:
     def list(self):
         with self.store.connect() as db:
             return [dict(r) for r in db.execute("SELECT alias,path,hash FROM launch_apps ORDER BY alias LIMIT 200")]
+    def status(self,*,processes=None,platform=None):
+        platform=sys.platform if platform is None else platform
+        if platform!="win32":
+            return {"status":"unsupported","apps":[],"process_scan":False}
+        registered=self.list()
+        if not registered:
+            return {"status":"empty","apps":[],"process_scan":True}
+        names={Path(row["path"]).name.casefold() for row in registered}
+        observed=enumerate_registered_processes(names) if processes is None else processes
+        if not isinstance(observed,dict) or observed.get("status")!="ok":
+            return {"status":"unavailable","apps":[{"alias":r["alias"],"status":"unknown","pids":[]} for r in registered],"process_scan":False}
+        by_name={}
+        for item in observed.get("processes",[]):
+            try:
+                path=str(Path(item["path"]).resolve(strict=False))
+                by_name.setdefault(Path(path).name.casefold(),[]).append((int(item["pid"]),path))
+            except (KeyError,TypeError,ValueError,OSError):
+                continue
+        uncertain={}
+        for item in observed.get("unverified",[]):
+            try:
+                uncertain.setdefault(str(item["name"]).casefold(),[]).append(int(item["pid"]))
+            except (KeyError,TypeError,ValueError):
+                continue
+        result=[]
+        for row in registered:
+            expected=Path(row["path"])
+            try:
+                current_path,current_hash=identity(row["path"])
+                changed=current_path.casefold()!=row["path"].casefold() or current_hash!=row["hash"]
+            except (OSError,ValueError):
+                changed=True
+            matches=[(pid,path) for pid,path in by_name.get(expected.name.casefold(),[]) if path.casefold()==row["path"].casefold()]
+            uncertain_pids=uncertain.get(expected.name.casefold(),[])
+            if matches:
+                state="binary_changed" if changed else "running"
+            elif uncertain_pids:
+                state="running_unverified"
+            else:
+                state="binary_changed" if changed else "not_running"
+            result.append({"alias":row["alias"],"status":state,
+                           "pids":[pid for pid,_ in matches] or uncertain_pids[:10],
+                           "process_count":len(matches)+len(uncertain_pids),
+                           "path_verified":bool(matches) and not changed})
+        return {"status":"ok","apps":result,"process_scan":True,
+                "scope":"registered_apps_only","captures_window_titles":False,
+                "captures_command_lines":False,"starts_or_stops_processes":False}
+
     def remove(self,alias):
         validate_name(alias)
         with self.store.connect() as db:
@@ -102,6 +213,12 @@ def request_launch(alias):
     path=config_dir()/"apps.sqlite3"
     if not path.is_file(): return {"status":"not_configured","started":False}
     return app_store().request(alias)
+
+def app_status():
+    path=config_dir()/"apps.sqlite3"
+    if not path.is_file():
+        return {"status":"not_configured","apps":[],"process_scan":False}
+    return app_store().status()
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); s=p.add_subparsers(dest="action",required=True)

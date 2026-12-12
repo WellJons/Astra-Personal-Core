@@ -2,14 +2,6 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
-## 0.44.0
-- On-demand Windows status for only owner-registered applications, matching exact executable image paths and checking the registered binary hash. Reports running, not running, running-unverified, or changed binary.
-- No background process monitor, foreground-window tracking, window titles, command-line capture, file access or process launch/termination. Existing local registration and owner approval remain unchanged.
-
-## 0.43.0
-- Explicit temporary activity mode (work, development, gaming, personal, rest), persisted locally until expiry or clear; included in combined response preferences and proactive brief. No app tracking, notification changes or autonomous actions.
-- Proactive reminders are ranked before truncation, so uncertain/missed items cannot be hidden behind numerous future reminders. Mode limits unrelated routine proposals, not urgent reminders. Independent project-store failures preserve the rest of the brief.
-
 ## 0.42.0
 - Research recovery now includes up to three completed search records and exact-query journal lookup, independent of provider availability.
 - Explicit reactivation of interrupted research preserves findings, sources and pending questions; quota/error require a resolved blocker. No automatic replay.
