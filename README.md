@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.35.0
+- Resolve explicitly named projects by alias/title even outside the suggestion horizon; ambiguous names return matching labels, and blocked/paused/done states remain intact.
+- Routine suggestions avoid duplicates covered by draft or approved skills and support persistent explicit snooze/dismiss/restore feedback.
+- Native persona unchanged; no additional permissions or background chat.
+
 ## 0.34.1
 - Research batches now keep the current query in the pending suffix when a preflight refusal (provider disabled/busy/auth/cooldown or inactive project) prevents reservation or network access. Results report whether a provider call actually occurred and how many queries were attempted.
 - Music transport commands verify live track metadata and duration against the published Windows session before dispatch; stale commands are refused and the provider refreshes its snapshot.

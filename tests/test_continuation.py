@@ -65,6 +65,24 @@ class ContinuationTest(unittest.TestCase):
     def test_limit_order(self):
         for n in range(5):self.add("demo-"+str(n),days=n)
         self.assertEqual(self.aliases(),["demo-0","demo-1","demo-2"])
+    def test_named_target(self):
+        rev=self.add("old-project",days=170)
+        self.c.feedback("old-project",rev,"dismiss",self.now)
+        self.add("new-project")
+        r=self.c.resolve("OLD-PROJECT")
+        self.assertEqual(r["checkpoint"]["alias"],"old-project")
+        self.assertFalse(r["auto_resume"])
+        self.assertEqual(self.c.resolve("project")["status"],"ambiguous")
+        self.k.set_enabled("old-project",False,confirmed=True)
+        self.assertEqual(self.c.resolve("old-project")["status"],"not_found")
+        self.add("paused-one","paused")
+        self.add("done-one","done")
+        self.add("research-quota","blocked","quota")
+        self.assertEqual(self.c.resolve("paused-one")["next_action"],"resume_only_on_explicit_request")
+        self.assertEqual(self.c.resolve("done-one")["next_action"],"report_completed_work")
+        result=self.c.resolve("research-quota")
+        self.assertEqual(result["resume_tool"],"personal_research_recovery")
+        self.assertEqual(result["checkpoint"]["progress"]["stop_reason"],"quota")
     def test_invalid_feedback(self):
         self.add("demo")
         for rev,decision in ((True,"dismiss"),(1,"unknown")):

@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 from personal_core.store import Store
 from personal_core.skills import Skills,specification
-from personal_core.initiative import suggestions
+from personal_core.initiative import suggestions, feedback
+from datetime import datetime,timedelta,timezone
 
 class SkillsTest(unittest.TestCase):
     def setUp(self):
@@ -61,6 +62,8 @@ class SkillsTest(unittest.TestCase):
             self.k.execute("work",run["id"],p["hash"],confirmed=True)
             with self.store.connect() as db:
                 db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE id IN (SELECT id FROM tasks ORDER BY rowid DESC LIMIT 2)",(f"-{i} days",))
+        self.assertEqual(suggestions(self.store,"work"),[])
+        self.k.revoke("work",p["id"])
         result=suggestions(self.store,"work")
         self.assertEqual(len(result),1)
         self.assertEqual({x["tool"] for x in result[0]["observations"]},{"system.info","system.disk"})
@@ -93,5 +96,20 @@ class SkillsTest(unittest.TestCase):
         self.assertTrue(found[0]["review_required"])
         self.assertEqual(self.k.list("work"),[])
         self.assertEqual(suggestions(self.store,"work",minimum=4),[])
+        ident=found[0]["suggestion_id"]
+        now=datetime.now(timezone.utc)
+        self.assertTrue(feedback(self.store,"work",ident,"snooze_7d",now)["saved"])
+        self.assertEqual(suggestions(Store(self.store.path),"work",now=now),[])
+        self.assertEqual(len(suggestions(self.store,"work",now=now+timedelta(days=7))),1)
+        feedback(self.store,"work",ident,"dismiss",now)
+        self.assertEqual(suggestions(self.store,"work",now=now+timedelta(days=7)),[])
+        feedback(self.store,"work",ident,"restore",now)
+        self.assertEqual(len(suggestions(self.store,"work",now=now)),1)
+        draft=self.k.propose("work","already-covered",["system.info","system.disk"])
+        self.assertEqual(suggestions(self.store,"work"),[])
+        self.k.review("work",draft["id"],draft["hash"],True,confirmed=True)
+        self.assertEqual(suggestions(self.store,"work"),[])
+        self.k.revoke("work",draft["id"])
+        self.assertEqual(len(suggestions(self.store,"work")),1)
 
 if __name__=="__main__": unittest.main()
