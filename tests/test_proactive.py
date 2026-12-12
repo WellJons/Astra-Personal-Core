@@ -52,6 +52,33 @@ class ProactiveBriefTests(unittest.TestCase):
             self.assertEqual(result["routine_suggestions"],[])
             routines.assert_not_called()
 
+    def test_continue_only_and_ambiguous(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            ReminderStore(root/"core.sqlite3")
+            project={"alias":"demo","resume_tool":"personal_project_resume"}
+            with patch("personal_core.proactive.config_dir",return_value=root), patch("personal_core.proactive.read_activity",return_value={"status":"inactive","mode":None}), patch("personal_core.proactive.suggest_continuation",return_value={"candidates":[project]}) as projects, patch("personal_core.proactive.ReminderStore") as store, patch("personal_core.proactive.local_suggestions") as routines:
+                result=local_proactive_brief(90,"continue")
+                self.assertEqual(result["recommended"]["alias"],"demo")
+                self.assertEqual(result["reminder_store_status"],"not_requested")
+                self.assertEqual(result["reminders"],[])
+                store.assert_not_called()
+                routines.assert_not_called()
+                projects.return_value={"candidates":[project,{"alias":"other"}]}
+                self.assertIsNone(local_proactive_brief(90,"continue")["recommended"])
+
+    def test_attention_prefers_reminder_during_rest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);now=datetime.now(timezone.utc)
+            store=ReminderStore(root/"core.sqlite3")
+            item=store.add("work","Check archive",(now+timedelta(hours=1)).isoformat(),now=now)
+            with patch("personal_core.proactive.config_dir",return_value=root), patch("personal_core.proactive.read_activity",return_value={"status":"active","mode":"rest"}), patch("personal_core.proactive.suggest_continuation",return_value={"candidates":[{"alias":"demo"}]}), patch("personal_core.proactive.local_suggestions") as routines:
+                result=local_proactive_brief(90,"attention")
+            self.assertEqual(result["recommended"]["id"],item["id"])
+            self.assertEqual(result["recommended"]["kind"],"reminder")
+            routines.assert_not_called()
+        with self.assertRaises(ValueError):local_proactive_brief(90,"other")
+
     def test_does_not_create_database_when_none_exists(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)

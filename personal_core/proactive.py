@@ -21,10 +21,14 @@ def _attention(item,now):
     return 5,"scheduled"
 
 
-def local_proactive_brief(max_age_days=90):
+PURPOSES=("overview","continue","attention")
+
+
+def local_proactive_brief(max_age_days=90,purpose="overview"):
     """Aggregate saved state only; no provider, command, reminder trigger or checkpoint mutation."""
     if type(max_age_days) is not int or max_age_days not in ALLOWED_AGE_DAYS:
         raise ValueError('Invalid continuation horizon')
+    if purpose not in PURPOSES:raise ValueError('Invalid brief purpose')
     now=datetime.now(timezone.utc)
     activity=read_activity(now=now)
     mode=activity.get("mode") if activity.get("status")=="active" else None
@@ -37,8 +41,8 @@ def local_proactive_brief(max_age_days=90):
     db_path=config_dir()/"core.sqlite3"
     reminders=[]
     routines=[]
-    reminder_store_status="not_initialized"
-    if db_path.is_file():
+    reminder_store_status="not_requested" if purpose=="continue" else "not_initialized"
+    if purpose!="continue" and db_path.is_file():
         try:
             store=ReminderStore(db_path)
             reminder_store_status="ok"
@@ -55,8 +59,22 @@ def local_proactive_brief(max_age_days=90):
         except (OSError,RuntimeError,ValueError,sqlite3.Error):
             reminder_store_status="unavailable"
     for item in reminders:item.pop("_rank",None)
+    recommended=None
+    if purpose=="continue":
+        if len(projects)==1:
+            recommended={"kind":"project","alias":projects[0]["alias"],"resume_tool":projects[0].get("resume_tool","personal_project_resume")}
+    elif purpose=="attention":
+        urgent=next((r for r in reminders if r["attention"] in ("needs_review","missed","overdue")),None)
+        upcoming=next((r for r in reminders if r["attention"]=="upcoming"),None)
+        chosen=urgent or upcoming
+        if chosen is not None:
+            recommended={"kind":"reminder","id":chosen["id"],"scope":chosen["scope"],"attention":chosen["attention"]}
+        elif mode not in ("rest","gaming","personal") and routines:
+            selected=routines[0]
+            recommended={"kind":"routine","suggestion_id":selected.get("suggestion_id"),"scope":selected.get("scope")}
     return {
         "status":"ok",
+        "purpose":purpose,"recommended":recommended,
         "projects":projects[:3],
         "project_store_status":project_status,
         "activity":activity,

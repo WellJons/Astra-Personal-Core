@@ -44,6 +44,25 @@ class ResearchTest(unittest.TestCase):
     def test_invalid(self):
         for change in ({"sources":["file:///tmp/x"]},{"sources":["https://u:p@example.org"]},{"stop_reason":"complete"},{"pending":""}):
             with self.assertRaises(ValueError): validate(self.data|change)
+    def test_situational_guidance(self):
+        full=conversation_policy()
+        for situation in ("chat","music","research","work","diagnostics"):
+            result=conversation_policy(situation=situation)
+            self.assertEqual(result["situation"],situation)
+            self.assertLess(sum(map(len,result["rules"])),sum(map(len,full["rules"])))
+            self.assertEqual(result["persona"],"preserve_native")
+            self.assertFalse(result["automatic_context_injection"])
+            self.assertTrue(any("approvals" in r for r in result["rules"]))
+        chat=" ".join(conversation_policy(situation="chat")["rules"])
+        music=" ".join(conversation_policy(situation="music")["rules"])
+        self.assertNotIn("personal_diagnostic_context",chat)
+        self.assertNotIn("personal_research_batch",chat)
+        self.assertIn("personal_music_pick",music)
+        self.assertNotIn("personal_ssh_batch_preview",music)
+        self.assertIn("personal_research_recovery"," ".join(conversation_policy(situation="research")["rules"]))
+        self.assertIn("personal_diagnostic_route"," ".join(conversation_policy(situation="diagnostics")["rules"]))
+        with self.assertRaises(ValueError):conversation_policy(situation="other")
+
     def test_plan(self):
         self.assertFalse(research_plan("Example")["executes"])
         self.assertEqual(conversation_policy()["style"],"native")

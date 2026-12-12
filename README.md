@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.49.0
+- Compact situation-specific dialogue guidance (chat, work, research, music, diagnostics or general), keeping native persona and approvals intact.
+- Purpose-specific proactive brief: continuation skips reminders and routine queries, attention prioritizes actionable reminders and applicable routine proposals; ambiguous project candidates are not auto-selected.
+- Existing general/overview defaults remain available; the host must choose the relevant tool arguments.
+
 ## 0.48.0
 - Local music library cross-field keyword matching, relevance ranking, match totals, random selection across all matching entries, and atomic playlist rename without merging.
 - Relative seeking via the existing Windows fallback, based on the live timeline and its valid range, not a stale model-calculated position.

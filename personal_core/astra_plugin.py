@@ -21,7 +21,7 @@ from .knowledge import propose_lesson, search_published, record_outcome
 from .companion import music_search_link, idle_snapshot, initiative_hint, ReturnDetector
 from .checkpoints import available_projects, read_checkpoint, save_checkpoint, find_projects, autosave_checkpoint
 from .recovery import recover_research
-from .research import research_plan, save_research, resume_research, conversation_policy, reactivate_research
+from .research import research_plan, save_research, resume_research, conversation_policy, reactivate_research, DIALOGUE_SITUATIONS
 from .return_monitor import ReturnMonitor, monitor_config
 from .updates import check_update, prepare_update
 from .update_monitor import UpdateMonitor
@@ -244,12 +244,13 @@ class PersonalCorePlugin(Plugin):
         return await self.personal_system_snapshot()
 
 
-    @tool("Get practical response preferences and the current explicitly selected temporary activity mode. Preserve Astra's existing character, voice, warmth and personality. Adapt language, detail, command formatting and initiative without overriding native persona or the user.")
-    async def personal_preferences(self):
+    @tool("Get practical response preferences and the current explicitly selected temporary activity mode. Preserve Astra's existing character, voice, warmth and personality. Adapt language, detail, command formatting and initiative without overriding native persona or the user. situation=general for all guidance, or chat, work, research, music, diagnostics for a shorter relevant subset. Use current context first; do not call on every turn.")
+    async def personal_preferences(self,situation: str="general"):
+        if situation not in DIALOGUE_SITUATIONS:return {"status":"invalid_situation","available":list(DIALOGUE_SITUATIONS)}
         try:
             prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
             prefs,overrides,adaptation_status=await asyncio.to_thread(effective_preferences,prefs)
-            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy(prefs),"explicit_overrides":overrides,"adaptation_status":adaptation_status,"activity":await asyncio.to_thread(read_activity)}
+            return {"status":"ok","preferences":prefs,"profile_source":"astra_settings" if self.native_profile is not None else "local_fallback","persona":"preserve_native","conversation":conversation_policy(prefs,situation),"explicit_overrides":overrides,"adaptation_status":adaptation_status,"activity":await asyncio.to_thread(read_activity)}
         except (ValueError,OSError):
             return {"status":"invalid_profile","preferences":{}}
 
@@ -265,14 +266,15 @@ class PersonalCorePlugin(Plugin):
         except PermissionError:return {"status":"explicit_request_required","changed":False}
         except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","changed":False}
 
-    @tool("Return the native conversation and work-continuation policy. Call when the user asks to continue, when a long-running task risks being cut short, or when deciding whether to suggest a next step. Preserve Astra's existing gentle personality. This is guidance only: it cannot extend host deadlines, inject chat history, send messages or bypass approvals.")
-    async def personal_dialogue_guidance(self):
+    @tool("Return the native conversation and work-continuation policy. Call when the user asks to continue, when a long-running task risks being cut short, or when deciding whether to suggest a next step. Preserve Astra's existing gentle personality. Choose situation=chat, work, research, music, diagnostics or general (all). If preferences were already fetched, reuse them. This is guidance only: it cannot extend host deadlines, inject chat history, send messages or bypass approvals.")
+    async def personal_dialogue_guidance(self,situation: str="general"):
+        if situation not in DIALOGUE_SITUATIONS:return {"status":"invalid_situation","available":list(DIALOGUE_SITUATIONS)}
         try:
             prefs=dict(self.native_profile) if self.native_profile is not None else public_preferences()
             prefs,_,_=await asyncio.to_thread(effective_preferences,prefs)
-            return {**conversation_policy(prefs),"activity":await asyncio.to_thread(read_activity)}
+            return {**conversation_policy(prefs,situation),"activity":await asyncio.to_thread(read_activity)}
         except (ValueError,OSError):
-            return conversation_policy()
+            return conversation_policy(situation=situation)
 
     @tool("Read OS version, architecture and home disk capacity for troubleshooting. Only available when the owner has locally enabled sharing diagnostic metrics.")
     async def personal_system_snapshot(self):
@@ -622,11 +624,11 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(local_feedback,scope,suggestion_id,decision)
         except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","saved":False}
 
-    @tool("Read a compact local overview of active project/research checkpoints, prioritized pending reminders, explicitly chosen current activity mode and evidence-backed routine suggestions. Use when the user asks to continue, asks what needs attention, or the next step is unclear and no single project is already identified. Do not call for casual chat or after a completed task. Read-only: no network, automatic resume, command execution, notification or scheduling.")
-    async def personal_proactive_brief(self):
+    @tool("Read a compact local overview of saved state. purpose=continue retrieves only unfinished project/research candidates and activity, skipping reminders and routine queries; purpose=attention prioritizes reminders and relevant routines; purpose=overview returns the full brief. Use continue only when the active task is unclear; named projects use personal_resume_target. A recommended item is advisory, never an action. Do not call for casual chat or after a completed task. Read-only: no network, automatic resume, command execution, notification or scheduling.")
+    async def personal_proactive_brief(self,purpose: str="overview"):
         try:
-            result=await asyncio.to_thread(local_proactive_brief,self.continuation_days)
-            result["reminder_delivery"]=self.reminder_monitor.status()
+            result=await asyncio.to_thread(local_proactive_brief,self.continuation_days,purpose)
+            if purpose!="continue":result["reminder_delivery"]=self.reminder_monitor.status()
             return result
         except (ValueError,OSError,sqlite3.Error,RuntimeError):
             return {"status":"unavailable","projects":[],"reminders":[],"routine_suggestions":[],
