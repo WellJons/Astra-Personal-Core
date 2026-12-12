@@ -16,9 +16,9 @@ class NativeActionsTest(unittest.TestCase):
     def test_actions_registered(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), Harness(PersonalCorePlugin()) as h:
             actions={x.type:x for x in h.actions()}
-            self.assertEqual(set(actions),{"diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"})
+            self.assertEqual(set(actions),{"diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"})
             self.assertFalse(actions["local_health_action"].ai_available)
-            for name in ("music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"):
+            for name in ("music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"):
                 self.assertFalse(actions[name].ai_available)
             self.assertFalse(actions["diagnostic_preview_action"].ai_available)
             result=h.execute_action("diagnostic_preview_action",scenario="linux-health")

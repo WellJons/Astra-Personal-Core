@@ -2,21 +2,21 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 candidate |
-|---|---:|---:|---:|---:|---:|
-| Native Astra integration | 95 | 95 | 95 | 95 | 95 |
-| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 |
-| Personalization | 80 | 80 | 80 | 80 | 80 |
-| Technical diagnostics | 85 | 85 | 85 | 85 | 85 |
-| Technical knowledge | 65 | 65 | 65 | 65 | 65 |
-| Project memory | 75 | 80 | 80 | 80 | 85 |
-| Music Controller replacement | 45 | 45 | 45 | 45 | 45 |
-| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 |
-| Long research | 40 | 45 | 60 | 60 | 75 |
-| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 |
-| Updates | 75 | 75 | 75 | 75 | 75 |
-| Desktop integration validation | 20 | 20 | 20 | 20 | 20 |
-| Overall (rounded) | 64 | 66 | 67 | 68 | 70 |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 candidate |
+|---|---:|---:|---:|---:|---:|---:|
+| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 |
+| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 |
+| Personalization | 80 | 80 | 80 | 80 | 80 | 85 |
+| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 |
+| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 |
+| Project memory | 75 | 80 | 80 | 80 | 85 | 85 |
+| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 |
+| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 |
+| Long research | 40 | 45 | 60 | 60 | 75 | 75 |
+| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 |
+| Updates | 75 | 75 | 75 | 75 | 75 | 75 |
+| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 |
+| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
 
@@ -27,3 +27,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.23.0 adds explicit durable research query records and a local dashboard journal; no automatic capture of native searches or change to host deadlines. Live integration remains outstanding.
 
 0.24.0 also shares the provider cooldown between search routes and avoids consuming a journal slot during a known cooldown. The 0.23.0 initial journal candidate has the same scope estimate; no additional readiness points for this fix.
+
+0.25.0 adds owner-configured preferred media target, stop/toggle, native editor playback action, and explicit local music collection with playlists and search links. External streaming catalogue, account playlists, and desktop acceptance remain outstanding.

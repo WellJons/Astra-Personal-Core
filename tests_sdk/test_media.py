@@ -44,6 +44,24 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         r=await c.control("current","pause")
         self.assertEqual(r["status"],"outcome_unknown");self.assertIsNone(r["accepted"])
         p.try_pause_async.assert_awaited_once()
+    async def test_preferred_no_fallback(self):
+        a,b=player("A"),player("B")
+        c,_=self.controller([a,b]);c.configure(True,"B")
+        self.assertTrue((await c.control("preferred","pause"))["accepted"])
+        a.try_pause_async.assert_not_called();b.try_pause_async.assert_awaited_once()
+        c.configure(True,"Missing")
+        self.assertEqual((await c.control("preferred","pause"))["status"],"no_session")
+        c.configure(True)
+        self.assertEqual((await c.control("preferred","pause"))["status"],"preferred_not_configured")
+    async def test_stop_and_toggle(self):
+        s=player();controls=s.get_playback_info().controls
+        controls.is_stop_enabled=True;controls.is_play_pause_toggle_enabled=True
+        s.try_stop_async=AsyncMock(return_value=True)
+        s.try_toggle_play_pause_async=AsyncMock(return_value=True)
+        c,_=self.controller([s]);c.configure(True)
+        self.assertTrue((await c.control("current","stop"))["accepted"])
+        self.assertTrue((await c.control("current","toggle"))["accepted"])
+        s.try_stop_async.assert_awaited_once();s.try_toggle_play_pause_async.assert_awaited_once()
     async def test_empty(self):
         c,_=self.controller([]);c.configure(True)
         self.assertEqual((await c.sessions())["sessions"],[])

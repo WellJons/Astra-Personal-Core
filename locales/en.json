@@ -20,5 +20,11 @@
   "config.brave_api_key.title": "Brave Search API key",
   "config.brave_api_key.description": "Enter only in Astra's plugin settings. Never send it in chat.",
   "config.return_voice.title": "Speak a greeting on return",
-  "config.return_voice.description": "Requires return event enabled and separate speech consent. Uses native Astra voice; saved return commands take precedence. Off by default."
+  "config.return_voice.description": "Requires return event enabled and separate speech consent. Uses native Astra voice; saved return commands take precedence. Off by default.",
+  "config.media_preferred_app.title": "Preferred Windows player ID",
+  "config.media_preferred_app.description": "Copy the exact app_id from a media session. If not available, no other player is controlled.",
+  "config.music_library_enabled.title": "Enable local music collection",
+  "config.music_library_enabled.description": "Save tracks only on explicit request and recall them in Astra. Stored locally; recall may send metadata to the model. Off by default.",
+  "config.music_service.title": "Preferred music service",
+  "config.music_service.description": "Used for links to saved tracks, not account access or playback."
 }

@@ -1,7 +1,7 @@
 [plugin]
 id = "astra-personal-core"
 name = "Personal Core"
-version = "0.24.0"
+version = "0.25.0"
 description = "Operator-controlled response preferences and local system diagnostics"
 author = "WellJons"
 min_astra_version = "0.2.7"
@@ -118,6 +118,29 @@ schema = """
       "default": false,
       "title": "$config.return_voice.title",
       "description": "$config.return_voice.description"
+    },
+    "media_preferred_app": {
+      "type": "string",
+      "default": "",
+      "title": "$config.media_preferred_app.title",
+      "description": "$config.media_preferred_app.description"
+    },
+    "music_library_enabled": {
+      "type": "boolean",
+      "default": false,
+      "title": "$config.music_library_enabled.title",
+      "description": "$config.music_library_enabled.description"
+    },
+    "music_service": {
+      "type": "string",
+      "enum": [
+        "yandex",
+        "vk",
+        "spotify"
+      ],
+      "default": "yandex",
+      "title": "$config.music_service.title",
+      "description": "$config.music_service.description"
     }
   }
 }

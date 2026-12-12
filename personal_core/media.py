@@ -3,7 +3,8 @@ import asyncio
 import sys
 
 OPERATIONS={"play":("is_play_enabled","try_play_async"),"pause":("is_pause_enabled","try_pause_async"),
-            "next":("is_next_enabled","try_skip_next_async"),"previous":("is_previous_enabled","try_skip_previous_async")}
+            "next":("is_next_enabled","try_skip_next_async"),"previous":("is_previous_enabled","try_skip_previous_async"),
+            "stop":("is_stop_enabled","try_stop_async"),"toggle":("is_play_pause_toggle_enabled","try_toggle_play_pause_async")}
 def app_id(session): return session.source_app_user_model_id
 def supported(session):
     info=session.get_playback_info()
@@ -20,12 +21,17 @@ class MediaController:
         self.get_manager=get_manager
         self.platform=sys.platform if platform is None else platform
         self.enabled=False
+        self.preferred_app=''
         self.generation=0
         self.lock=asyncio.Lock()
-    def configure(self,enabled):
+    def configure(self,enabled,preferred_app=""):
         enabled=enabled is True
-        if enabled!=self.enabled: self.generation+=1
+        if not isinstance(preferred_app,str) or len(preferred_app)>512 or any(ord(c)<32 or ord(c)==127 for c in preferred_app) or preferred_app in ("current","preferred"):
+            preferred_app=""
+        preferred_app=preferred_app.strip() if enabled else ""
+        if (enabled,preferred_app)!=(self.enabled,self.preferred_app): self.generation+=1
         self.enabled=enabled
+        self.preferred_app=preferred_app
     def available(self):
         if not self.enabled: return "disabled"
         if self.platform!="win32": return "unsupported"
@@ -50,6 +56,7 @@ class MediaController:
                         if not isinstance(ident,str) or not ident or len(ident)>512 or any(ord(c)<32 for c in ident): continue
                         info=s.get_playback_info()
                         row={"app_id":ident,"current_app":current is not None and ident==app_id(current),
+                            "preferred_app":ident==self.preferred_app,
                             "ambiguous_app_id":sum(app_id(item)==ident for item in sessions)>1,
                             "commands":supported(s),"playback":str(getattr(info.playback_status,"name",info.playback_status)) if info else "unknown"}
                         try:
@@ -66,6 +73,9 @@ class MediaController:
         if unavailable:return {"status":unavailable,"accepted":False}
         if not isinstance(command,str) or command not in OPERATIONS or not isinstance(identifier,str) or not 1<=len(identifier)<=512 or any(ord(c)<32 for c in identifier):
             return {"status":"invalid_request","accepted":False}
+        if identifier=='preferred':
+            if not self.preferred_app:return {'status':'preferred_not_configured','accepted':False}
+            identifier=self.preferred_app
         generation=self.generation
         dispatched=False
         try:

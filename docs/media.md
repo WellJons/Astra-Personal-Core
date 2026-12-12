@@ -10,3 +10,7 @@ References:
 - https://pywinrt.readthedocs.io/en/latest/types/
 
 CI exercises mocked controls and imports the actual Windows package. Live player behavior, native Astra preference routing, Yandex/VK/Spotify catalogue search, favorites and playlists require further work. No new host permission ID; native persona unchanged.
+
+## 0.25.0
+
+The preferred player ID is an explicit setting; use the exact app_id from the session list. A missing or ambiguous preferred session never falls back to another player. Stop and toggle use the reported Windows capability flags. A native editor action selects preferred/current and a fixed operation. Local music collection is separately disabled by default. Explicit saves only, searchable local playlist labels, up to 200 entries, ten per page. Preferred music service selects search URLs, not a catalogue result or actual playback. No account changes. Metadata leaves the local DB only when the enabled tool is called. No automatic history. Manage local entries via `py -3.12 -m personal_core.music_library list` or `py -3.12 -m personal_core.music_library remove ID --confirm`. Windows desktop and external service playback remain untested.

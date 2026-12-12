@@ -17,7 +17,8 @@ from .research import research_plan, save_research, resume_research, conversatio
 from .return_monitor import ReturnMonitor, monitor_config
 from .updates import check_update
 from .update_monitor import UpdateMonitor
-from .media import MediaController
+from .media import MediaController, OPERATIONS
+from .music_library import MusicLibrary, local_library, SERVICES
 from .continuation import suggest_continuation, record_feedback
 from .search_provider import SearchProvider
 from .voice_companion import VoiceCompanion
@@ -33,13 +34,18 @@ class PersonalCorePlugin(Plugin):
         self.return_monitor=ReturnMonitor(self, idle_snapshot,voice=self.voice_companion)
         self.update_monitor=UpdateMonitor(self,check_update)
         self.media=MediaController()
+        self.music_library_enabled=False
+        self.music_service='yandex'
         self.search_provider=SearchProvider()
 
     async def on_config_changed(self, config: dict):
         # Native Astra settings are the source only when the owner enables them.
         # A bad delivery resets to local fallback, rather than retaining stale consent.
         self.search_provider.configure(config)
-        self.media.configure(isinstance(config,dict) and config.get('media_fallback') is True)
+        cfg=config if isinstance(config,dict) else {}
+        self.media.configure(cfg.get('media_fallback') is True,cfg.get('media_preferred_app',''))
+        self.music_library_enabled=cfg.get('music_library_enabled') is True
+        self.music_service=cfg.get('music_service') if cfg.get('music_service') in SERVICES else 'yandex'
         await self.voice_companion.configure(config)
         self.return_monitor.configure(monitor_config(config),voice_enabled=self.voice_companion.enabled)
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
@@ -259,7 +265,7 @@ class PersonalCorePlugin(Plugin):
     async def personal_media_sessions(self):
         return await self.media.sessions()
 
-    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
+    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous, stop, toggle. Use preferred only for the owner-configured preferred player; do not silently substitute another app. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
     async def personal_media_control(self, app_id: str, command: str):
         return await self.media.control(app_id,command)
 
@@ -285,9 +291,35 @@ class PersonalCorePlugin(Plugin):
     async def personal_research_journal(self, alias: str, offset: int=0):
         return await asyncio.to_thread(journal_page,alias,offset)
 
+    @action("Personal Core: control media", fields=[
+        Field.dropdown("target","Target",options=[("preferred","Preferred player"),("current","Current player")],default="preferred"),
+        Field.dropdown("command","Command",options=[(k,k.title()) for k in OPERATIONS],default="toggle")
+    ], ai_available=False)
+    async def media_control_action(self,target: str="preferred",command: str="toggle",**_):
+        if target not in ("preferred","current"):raise BadArguments("Unknown media target")
+        return await self.media.control(target,command)
+
+    @tool("Save a track to the owner's local music collection only on explicit request, when the music library setting is enabled. Use the actual track title and artist provided by the user or a media session. Playlist is a local label, not a streaming account playlist. No listening history, automatic capture, external requests or playback.")
+    async def personal_music_save(self,title: str,artist: str="",playlist: str="Избранное"):
+        if not self.music_library_enabled:return {"status":"disabled","saved":False}
+        try:return await asyncio.to_thread(lambda:local_library().add(title,artist,playlist))
+        except (ValueError,OSError,RuntimeError):return {"status":"unavailable","saved":False}
+
+    @tool("Find the owner's explicitly saved music by title, artist or playlist. Only when the music library is enabled and the user asks for their collection. Returns at most ten tracks and search links for the configured music service, not verified catalogue matches. Does not launch playback.")
+    async def personal_music_library(self,query: str="",playlist: str="",offset: int=0):
+        if not self.music_library_enabled:return {"status":"disabled","tracks":[]}
+        try:return await asyncio.to_thread(lambda:local_library().find(query,playlist,offset,self.music_service))
+        except (ValueError,OSError,RuntimeError):return {"status":"unavailable","tracks":[]}
+
+    @tool("Remove exactly one saved local music entry by its ID after the user explicitly requests deletion. Does not change a streaming account, delete media files, or delete an entire playlist.")
+    async def personal_music_remove(self,track_id: int):
+        if not self.music_library_enabled:return {"status":"disabled","removed":False}
+        try:return await asyncio.to_thread(lambda:local_library().remove(track_id))
+        except (ValueError,OSError,RuntimeError):return {"status":"unavailable","removed":False}
+
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback","personal_research_search","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()
