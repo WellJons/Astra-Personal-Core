@@ -14,5 +14,9 @@
   "config.update_notifications.title": "Автоматически проверять обновления",
   "config.update_notifications.description": "Проверять GitHub при запуске и каждые шесть часов, если настроена команда обновления. По умолчанию выключено. Не устанавливает пакеты.",
   "config.media_fallback.title": "Управление медиасессиями Windows",
-  "config.media_fallback.description": "По явной просьбе читать активные медиасессии и управлять выбранным плеером. Приоритет у штатных функций Астры. Выключено по умолчанию."
+  "config.media_fallback.description": "По явной просьбе читать активные медиасессии и управлять выбранным плеером. Приоритет у штатных функций Астры. Выключено по умолчанию.",
+  "config.brave_search_enabled.title": "Включить поиск Brave",
+  "config.brave_search_enabled.description": "Дополнительный внешний поисковик. Запросы передаются Brave только при выборе этого провайдера в Астре. Нужен отдельный ключ, возможна оплата. По умолчанию выключено.",
+  "config.brave_api_key.title": "Ключ Brave Search API",
+  "config.brave_api_key.description": "Вводить только в настройках плагина, не в чате."
 }

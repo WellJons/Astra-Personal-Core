@@ -19,6 +19,7 @@ from .updates import check_update
 from .update_monitor import UpdateMonitor
 from .media import MediaController
 from .continuation import suggest_continuation, record_feedback
+from .search_provider import SearchProvider
 from . import __version__
 
 class PersonalCorePlugin(Plugin):
@@ -29,10 +30,12 @@ class PersonalCorePlugin(Plugin):
         self.return_monitor=ReturnMonitor(self, idle_snapshot)
         self.update_monitor=UpdateMonitor(self,check_update)
         self.media=MediaController()
+        self.search_provider=SearchProvider()
 
     async def on_config_changed(self, config: dict):
         # Native Astra settings are the source only when the owner enables them.
         # A bad delivery resets to local fallback, rather than retaining stale consent.
+        self.search_provider.configure(config)
         self.media.configure(isinstance(config,dict) and config.get('media_fallback') is True)
         self.return_monitor.configure(monitor_config(config))
         self.update_monitor.configure(isinstance(config,dict) and config.get('update_notifications') is True)
@@ -45,6 +48,9 @@ class PersonalCorePlugin(Plugin):
             if not isinstance(value,str) or value not in OPTIONS[key]: return
             prefs[key]=value
         self.native_profile=prefs
+
+    async def web_search(self, request):
+        return await self.search_provider.search(request)
 
     @trigger("Return after inactivity")
     def on_user_return(self):
@@ -61,6 +67,7 @@ class PersonalCorePlugin(Plugin):
     async def on_shutdown(self):
         await self.return_monitor.close()
         await self.update_monitor.close()
+        await self.search_provider.close()
 
     @action("Personal Core: diagnostic preview", fields=[
         Field.dropdown("scenario","Scenario",options=[("local-health","Local health"),("linux-health","Linux health"),("linux-network","Linux network")],default="local-health")
@@ -267,7 +274,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_continuation_feedback"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"native_triggers":["on_user_return","on_update_available"],"update_monitor":self.update_monitor.status(),"media_fallback":self.media.enabled,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

@@ -2,20 +2,22 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 candidate |
-|---|---:|---:|
-| Native Astra integration | 95 | 95 |
-| Native character/voice preserved by design | 100 | 100 |
-| Personalization | 80 | 80 |
-| Technical diagnostics | 85 | 85 |
-| Technical knowledge | 65 | 65 |
-| Project memory | 75 | 80 |
-| Music Controller replacement | 45 | 45 |
-| Auto Assistant replacement | 50 | 60 |
-| Long research | 40 | 45 |
-| Natural dialogue continuation | 35 | 40 |
-| Updates | 75 | 75 |
-| Desktop integration validation | 20 | 20 |
-| Overall (rounded) | 64 | 66 |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 candidate |
+|---|---:|---:|---:|
+| Native Astra integration | 95 | 95 | 95 |
+| Native character/voice preserved by design | 100 | 100 | 100 |
+| Personalization | 80 | 80 | 80 |
+| Technical diagnostics | 85 | 85 | 85 |
+| Technical knowledge | 65 | 65 | 65 |
+| Project memory | 75 | 80 | 80 |
+| Music Controller replacement | 45 | 45 | 45 |
+| Auto Assistant replacement | 50 | 60 | 60 |
+| Long research | 40 | 45 | 60 |
+| Natural dialogue continuation | 35 | 40 | 40 |
+| Updates | 75 | 75 | 75 |
+| Desktop integration validation | 20 | 20 | 20 |
+| Overall (rounded) | 64 | 66 | 67 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
+
+0.21.0 implements the native web_search hook with a real, optional Brave Search API adapter; live API key, host provider selection and the original model timeout remain unverified. No other category increases.

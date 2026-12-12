@@ -14,5 +14,9 @@
   "config.update_notifications.title": "Check for updates automatically",
   "config.update_notifications.description": "Check GitHub at startup and every six hours while a saved update command listens. Off by default. Does not install packages.",
   "config.media_fallback.title": "Enable Windows media fallback",
-  "config.media_fallback.description": "Allow explicit requests to read active media sessions and control a selected player. Use Astra native controls first. Off by default."
+  "config.media_fallback.description": "Allow explicit requests to read active media sessions and control a selected player. Use Astra native controls first. Off by default.",
+  "config.brave_search_enabled.title": "Enable Brave Search provider",
+  "config.brave_search_enabled.description": "Optional external search API. Search queries are sent to Brave only when Astra selects this provider. Requires your API key and may incur costs. Off by default.",
+  "config.brave_api_key.title": "Brave Search API key",
+  "config.brave_api_key.description": "Enter only in Astra's plugin settings. Never send it in chat."
 }
