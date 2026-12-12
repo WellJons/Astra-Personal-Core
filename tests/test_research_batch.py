@@ -66,7 +66,9 @@ class BatchTest(unittest.IsolatedAsyncioTestCase):
         r=await journal_batch(self.provider,self.alias,1,'["one","two"]')
         self.assertEqual(r["stop_reason"],"provider_cooldown")
         self.assertEqual(r["retry_after_secs"],120)
-        self.assertEqual(r["pending"],["two"])
+        self.assertEqual(r["pending"],["one","two"])
+        self.assertFalse(r["network_called"])
+        self.assertEqual(r["queries_attempted"],0)
         self.assertEqual(self.j.page(self.alias)["records"],[])
         self.provider.search.assert_not_awaited()
 
