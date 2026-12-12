@@ -109,3 +109,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 1.0.5: optional external Microsoft WinApp CLI read-only adapter, focused Unicode ValuePattern entry with exact local verification and separate opt-in. Research links recorded. No global input or generic batch executor. Real Electron provider and WinApp CLI compatibility not yet verified.
 
 1.0.6: implemented opt-in bounded exact-window semantic UIA batches, waits, verified Edit updates, sequential progress reporting, tests and acceptance A25. Managed provider live compatibility unverified; no learned scenario persistence yet.
+
+1.0.7: optional persistent semantic UI templates with parameterized literal input, exact foreground app preview, revision control and explicit reported outcomes. Existing backup covers the table. No automatic replay or native approval bypass. Actual UIA execution remains desktop acceptance.

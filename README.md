@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.7
+- Optional local app scenario memory: save explicitly requested semantic templates, list by app/task, prepare a preview for the exact foreground executable, record owner-reported outcomes and revise/remove by revision.
+- Literal text inputs are substituted at preview time, not stored; no coordinates, saved execution consent or automatic replay. Existing core.sqlite3 backup covers templates.
+
 ## 1.0.6
 - Opt-in bounded desktop UIA batch: up to ten exact named invoke, wait_for or verified literal Edit operations within one foreground window. Re-resolve controls for each step, stop on ambiguity/focus change/failure, no automatic replay.
 - Separate text-entry opt-in is still required. Uses fixed Windows helper, no new mandatory dependencies. Invoke status is not proof of application outcome.
