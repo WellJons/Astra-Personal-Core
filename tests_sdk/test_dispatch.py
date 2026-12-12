@@ -118,7 +118,6 @@ class DispatchTest(unittest.TestCase):
                 self.assertFalse(r["auto_execute"])
                 brief.assert_called_once_with(90)
                 self.assertIn("reminder_delivery",r)
-                brief.assert_called_once_with()
             with patch("personal_core.astra_plugin.local_reminders") as reminders:
                 reminders.return_value.add.return_value={"status":"saved","id":"a"*32}
                 r=h.call_tool("personal_reminder_add",scope="work",title="Check archive",due_at="2026-12-13T09:00:00+07:00").json
