@@ -12,7 +12,7 @@ from .plans import describe, CATALOG
 from .runbooks import plan as ssh_plan, RUNBOOKS, remote_command
 from .skills import specification, ALLOWED
 from .share import consume_approved
-from .apps import request_launch, app_status, register_app, unregister_app
+from .apps import request_launch, app_status, register_app, unregister_app, app_catalog, refresh_app
 from .guides import guide, GUIDE_NAMES
 from .evidence import schema as evidence_schema, assess, parse
 from .diagnostic_context import diagnostic_context
@@ -276,7 +276,7 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError):
             return conversation_policy(situation=situation)
 
-    @tool("Read OS version, architecture and home disk capacity for troubleshooting. Only available when the owner has locally enabled sharing diagnostic metrics.")
+    @tool("Read OS version, architecture, home disk capacity, and on Windows aggregate CPU load, memory, uptime and battery/power status for troubleshooting. Measurements may be partial; CPU covers the system-times processor group. No process names or personal files. Only available when the owner has locally enabled sharing diagnostic metrics.")
     async def personal_system_snapshot(self):
         try:
             if load()["diagnostics"]!="on":
@@ -289,11 +289,11 @@ class PersonalCorePlugin(Plugin):
     async def personal_diagnostic_catalog(self):
         return {"local":[describe(name) for name in sorted(CATALOG)],"ssh":[{"name":name,"step_count":len(RUNBOOKS[name]),"operator_only":True} for name in sorted(RUNBOOKS)],"executes":False}
 
-    @tool("Prepare one fixed, read-only remote shell command containing every step of a named SSH diagnostic runbook. Use when the user requests Linux SSH checks or wants to reduce repeated per-command approval prompts. Send the returned remote_command as one call to the existing native SSH connector; normal target selection and approval remain required. Never run through local shell, never modify commands, and never claim execution from a preview. Supported runbooks linux-health and linux-network.")
+    @tool("Prepare one fixed, read-only remote shell command containing every step of a named SSH diagnostic runbook. Use when the user requests Linux SSH checks or wants to reduce repeated per-command approval prompts. Send the returned remote_command as one call to the existing native SSH connector; normal target selection and approval remain required. Never run through local shell, never modify commands, and never claim execution from a preview. Supported runbooks linux-health, linux-network, and linux-overview (both sets in one connection).")
     async def personal_ssh_batch_preview(self,name: str):
         if name not in RUNBOOKS:return {"status":"unknown_scenario","executed":False}
         return {"status":"preview","runbook":name,"steps":[{"name":x.name,"command":x.command} for x in RUNBOOKS[name]],"remote_command":remote_command(name),"command_count":len(RUNBOOKS[name]),"single_ssh_invocation":True,"executed":False,"approval_required":True}
-    @tool("Preview one named diagnostic scenario: local-health, linux-health, or linux-network. No commands run and no SSH connection is made.")
+    @tool("Preview one named diagnostic scenario: local-health, linux-health, linux-network, or linux-overview. No commands run and no SSH connection is made.")
     async def personal_diagnostic_preview(self, name: str):
         if name in CATALOG:
             return {"status":"ok","preview":describe(name),"executes":False}
@@ -343,10 +343,21 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError,sqlite3.Error):
             return {"status":"invalid_or_unavailable","removed":False}
 
-    @tool("On explicit user request, check whether apps previously registered in the owner's local allowlist are running. Windows only. Reads executable image paths only for matching registered executable names; returns aliases, status and process IDs. Does not monitor foreground windows, capture titles or command lines, read documents, or start/stop processes. Requires prior local app registration.")
-    async def personal_registered_app_status(self):
+    @tool("List registered application aliases and counts of pending launch requests on user request. No executable paths, file hashes, process scan or launch. Use this when the user asks what applications are registered.")
+    async def personal_app_catalog(self):
+        try:return await asyncio.to_thread(app_catalog)
+        except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"unavailable","apps":[]}
+
+    @tool("Refresh the saved hash of one already registered executable after the user explicitly confirms they trust its updated binary. Same registered path only, confirmed=true required; pending launch requests for the old hash are revoked. Never call automatically after a changed-binary error. No launch or approval bypass; new launches still require local owner approval.")
+    async def personal_refresh_app(self,alias: str,confirmed: bool):
+        if confirmed is not True:return {"status":"explicit_request_required","refreshed":False}
+        try:return await asyncio.to_thread(refresh_app,alias,confirmed=True)
+        except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"invalid_or_unavailable","refreshed":False}
+
+    @tool("On explicit user request, check whether apps previously registered in the owner's local allowlist are running. Windows only. Reads executable image paths only for matching registered executable names; returns aliases, status and process IDs. Does not monitor foreground windows, capture titles or command lines, read documents, or start/stop processes. Requires prior local app registration. Pass an exact alias to check only that app, or leave empty for all.")
+    async def personal_registered_app_status(self,alias: str=""):
         try:
-            return await asyncio.to_thread(app_status)
+            return await asyncio.to_thread(app_status,alias)
         except (OSError,RuntimeError,ValueError):
             return {"status":"unavailable","apps":[],"process_scan":False}
 
@@ -670,7 +681,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_activity_context","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_register_app","personal_unregister_app","personal_request_app","personal_app_catalog","personal_refresh_app","personal_registered_app_status","personal_diagnostic_route","personal_diagnostic_context","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_research_reactivate","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_research_lookup","personal_music_save","personal_music_library","personal_music_pick","personal_music_rename_playlist","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

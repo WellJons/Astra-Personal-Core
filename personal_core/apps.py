@@ -120,11 +120,42 @@ class Apps:
     def list(self):
         with self.store.connect() as db:
             return [dict(r) for r in db.execute("SELECT alias,path,hash FROM launch_apps ORDER BY alias LIMIT 200")]
-    def status(self,*,processes=None,platform=None):
+    def catalog(self):
+        with self.store.connect() as db:
+            rows=db.execute("SELECT alias FROM launch_apps ORDER BY alias LIMIT 201").fetchall()
+            pending=db.execute("SELECT alias,COUNT(*) AS count FROM launch_requests WHERE state='pending' AND expires>? GROUP BY alias",(int(time.time()),)).fetchall()
+        counts={row["alias"]:row["count"] for row in pending}
+        return {"status":"ok","apps":[{"alias":row["alias"],"pending_launches":counts.get(row["alias"],0)} for row in rows[:200]],
+                "truncated":len(rows)>200,"process_scan":False,"starts_processes":False}
+
+    def refresh(self,alias,*,confirmed=False):
+        if confirmed is not True:raise PermissionError("Explicit owner request required")
+        validate_name(alias)
+        with self.store.connect() as db:
+            row=db.execute("SELECT path,hash FROM launch_apps WHERE alias=?",(alias,)).fetchone()
+        if row is None:return {"status":"not_found","refreshed":False}
+        path,sha=identity(row["path"])
+        if path!=row["path"]:return {"status":"path_changed","refreshed":False}
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            current=db.execute("SELECT path,hash FROM launch_apps WHERE alias=?",(alias,)).fetchone()
+            if current is None or tuple(current)!=tuple(row):
+                return {"status":"registration_changed","refreshed":False}
+            if sha==row["hash"]:return {"status":"unchanged","refreshed":False,"revoked":0}
+            db.execute("UPDATE launch_apps SET hash=? WHERE alias=?",(sha,alias))
+            revoked=db.execute("UPDATE launch_requests SET state='revoked' WHERE alias=? AND state='pending'",(alias,)).rowcount
+        return {"status":"refreshed","refreshed":True,"alias":alias,"revoked":revoked,"started":False}
+
+    def status(self,*,processes=None,platform=None,alias=""):
         platform=sys.platform if platform is None else platform
         if platform!="win32":
             return {"status":"unsupported","apps":[],"process_scan":False}
-        registered=self.list()
+        if alias:
+            validate_name(alias)
+            with self.store.connect() as db:
+                registered=[dict(row) for row in db.execute("SELECT alias,path,hash FROM launch_apps WHERE alias=?",(alias,))]
+            if not registered:return {"status":"unknown_alias","apps":[],"process_scan":False}
+        else:registered=self.list()
         if not registered:
             return {"status":"empty","apps":[],"process_scan":True}
         names={Path(row["path"]).name.casefold() for row in registered}
@@ -219,11 +250,20 @@ def request_launch(alias):
     if not path.is_file(): return {"status":"not_configured","started":False}
     return app_store().request(alias)
 
-def app_status():
+def app_status(alias=""):
     path=config_dir()/"apps.sqlite3"
     if not path.is_file():
         return {"status":"not_configured","apps":[],"process_scan":False}
-    return app_store().status()
+    return app_store().status(alias=alias)
+
+def app_catalog():
+    if not (config_dir()/"apps.sqlite3").is_file():return {"status":"not_configured","apps":[],"process_scan":False}
+    return app_store().catalog()
+
+def refresh_app(alias,*,confirmed=False):
+    if confirmed is not True:return {"status":"explicit_request_required","refreshed":False}
+    if not (config_dir()/"apps.sqlite3").is_file():return {"status":"not_configured","refreshed":False}
+    return app_store().refresh(alias,confirmed=True)
 
 def register_app(alias,path,*,confirmed=False):
     if confirmed is not True:

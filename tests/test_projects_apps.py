@@ -75,6 +75,34 @@ class AppsTest(unittest.TestCase):
         self.assertEqual(result["apps"][0]["status"],"running_unverified")
         self.assertEqual(self.apps.status(platform="linux")["status"],"unsupported")
 
+    def test_refresh_revokes_old_launch_and_catalog(self):
+        self.apps.add("example",self.exe,confirmed=True)
+        req=self.apps.request("example")
+        self.assertEqual(self.apps.catalog()["apps"],[{"alias":"example","pending_launches":1}])
+        self.assertEqual(self.apps.refresh("example",confirmed=True)["status"],"unchanged")
+        self.exe.write_bytes(b"MZupdated")
+        with self.assertRaises(PermissionError):self.apps.refresh("example")
+        with patch("personal_core.apps.subprocess.Popen") as popen:
+            result=self.apps.refresh("example",confirmed=True)
+            self.assertTrue(result["refreshed"])
+            self.assertEqual(result["revoked"],1)
+            self.assertFalse(result["started"])
+            popen.assert_not_called()
+        self.assertEqual(self.apps.pending(),[])
+        self.assertNotEqual(self.apps.request("example")["id"],req["id"])
+
+    def test_targeted_status(self):
+        self.apps.add("example",self.exe,confirmed=True)
+        other=self.root/"other.exe";other.write_bytes(b"MZother")
+        self.apps.add("other",other,confirmed=True)
+        with patch("personal_core.apps.enumerate_registered_processes",return_value={"status":"ok","processes":[],"unverified":[]}) as scan:
+            result=self.apps.status(platform="win32",alias="example")
+            self.assertEqual([x["alias"] for x in result["apps"]],["example"])
+            scan.assert_called_once_with({"example.exe"})
+            scan.reset_mock()
+            self.assertEqual(self.apps.status(platform="win32",alias="missing")["status"],"unknown_alias")
+            scan.assert_not_called()
+
     def test_remove_reject(self):
         self.apps.add("example",self.exe,confirmed=True)
         r=self.apps.request("example")

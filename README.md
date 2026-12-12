@@ -2,6 +2,12 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.50.0
+- Windows aggregate live resource snapshot (CPU, RAM, uptime and power) via native APIs under existing diagnostics opt-in; individual unavailable measurements remain explicit.
+- Registered application catalog, targeted status and explicit same-path binary refresh with old pending requests revoked; normal launch approval unchanged.
+- Combined seven-step linux-overview SSH preview for health and network in one authorized connection.
+- Fix contradictory proactive-brief SDK assertion from 0.49.0.
+
 ## 0.49.0
 - Compact situation-specific dialogue guidance (chat, work, research, music, diagnostics or general), keeping native persona and approvals intact.
 - Purpose-specific proactive brief: continuation skips reminders and routine queries, attention prioritizes actionable reminders and applicable routine proposals; ambiguous project candidates are not auto-selected.

@@ -28,3 +28,7 @@ On explicit request, Windows can enumerate process IDs but opens/query image pat
 ## 0.45.0 app allowlist lifecycle
 
 The native tools expose the existing local registration/removal functions. Registration requires an explicit user request, a full local executable path and confirmed=true; it validates the binary and stores its hash without launching it. Unregister requires explicit confirmation and revokes pending launch requests, but does not stop running processes or delete files. Launch requests remain a separate action and still require local owner approval. Status is a separate on-demand read.
+
+
+## 0.50.0
+List aliases and pending counts without process enumeration; target a single registered alias for live status. After an application updates, explicitly confirm trust in the new executable to refresh the hash at the same path. This revokes pending launches for the old hash; no automatic refresh, launch, or permission escalation. A new launch still needs local approval.

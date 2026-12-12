@@ -4,11 +4,16 @@ import re
 import socket
 import time
 from .tools import system_info,disk_info
+from .windows_metrics import collect_windows_metrics
 
 HOST_RE=re.compile(r"(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\Z")
 
 def snapshot():
-    return {"system":system_info(),"home_disk":disk_info(),"read_only":True}
+    result={"system":system_info(),"read_only":True}
+    try:result["home_disk"]=disk_info()
+    except OSError:result["home_disk"]={"status":"unavailable"}
+    result["windows"]=collect_windows_metrics()
+    return result
 
 def validate_host(host):
     if not isinstance(host,str) or len(host)>253: raise ValueError("Invalid host")

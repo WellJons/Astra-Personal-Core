@@ -24,6 +24,7 @@ RUNBOOKS={
         Step("socket_summary","ss -s"),
     ),
 }
+RUNBOOKS["linux-overview"]=RUNBOOKS["linux-health"]+RUNBOOKS["linux-network"]
 ALIAS=re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}\Z")
 
 def steps(name):

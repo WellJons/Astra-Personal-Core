@@ -42,8 +42,9 @@ def conversation_policy(preferences=None,situation="general"):
     if situation in ("general","work","diagnostics"):
         rules.extend([
             "If a technical scenario is unclear, use personal_diagnostic_route once with non-sensitive keywords. Reuse its included context for one match; keyword matches are not diagnoses.",
+            "For local resource problems, use personal_system_snapshot once if metrics sharing is enabled; for a named registered app, personal_registered_app_status with its exact alias avoids scanning other registrations. Never refresh a changed binary without the owner's explicit trust confirmation.",
             "For supported troubleshooting topics, use personal_diagnostic_context when guide, schema, assessment or historical lessons are needed together. Use actual observations and non-sensitive history keywords; avoid duplicate calls. For other recurring issues, use personal_find_lessons once if history is missing. Historical outcomes are not current measurements.",
-            "For multiple fixed Linux SSH checks, use personal_ssh_batch_preview and its exact remote_command in one authorized connector call. Preserve native approvals; a preview is not execution."
+            "For multiple fixed Linux SSH checks, use personal_ssh_batch_preview and its exact remote_command in one authorized connector call; linux-overview combines health and network if both are requested. Preserve native approvals; a preview is not execution."
         ])
         if initiative=="suggest":
             rules.append("For recurring work/development patterns, use personal_initiative_suggestions only when the user asks about automation or a repeatable pattern is evident. Respect explicit snooze/dismissal via personal_initiative_feedback; never create or execute a routine without review.")
