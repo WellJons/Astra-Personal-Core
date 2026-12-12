@@ -59,7 +59,7 @@ class DispatchTest(unittest.TestCase):
                 self.assertEqual(h.call_tool("personal_research_resume",alias="research-demo").json["status"],"unavailable")
             with patch("personal_core.astra_plugin.check_update",return_value={"status":"update_available","installed":False}) as check:
                 self.assertEqual(h.call_tool("personal_check_update").json["status"],"update_available")
-                check.assert_called_once_with("0.17.0")
+                check.assert_called_once_with("0.18.0")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

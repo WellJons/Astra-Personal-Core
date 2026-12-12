@@ -30,3 +30,32 @@ class UpdateTest(unittest.TestCase):
     def test_network_failure(self):
         with patch("personal_core.updates.latest",side_effect=OSError()):
             self.assertEqual(check_update()["status"],"unavailable")
+
+    def test_stage_full_verified(self):
+        import io,json,tempfile
+        from pathlib import Path
+        from zipfile import ZipFile
+        from unittest.mock import Mock
+        from personal_core.updates import stage_update
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            version="0.99.0"
+            name="astra-personal-core-"+version+"-noarch.astraplugin"
+            stream=io.BytesIO()
+            with ZipFile(stream,"w") as z:
+                z.writestr("plugin.toml",'[plugin]\nid="astra-personal-core"\nversion="0.99.0"\n[entry]\nargs=["-m","src.personal_core.astra_plugin"]\n')
+            body=stream.getvalue()
+            sums=(hashlib.sha256(body).hexdigest()+"  "+name+"\n").encode()
+            meta=fixture(version)
+            payloads={}
+            for asset,data in zip(meta["assets"],(body,sums)):
+                asset["size"]=len(data)
+                asset["digest"]="sha256:"+hashlib.sha256(data).hexdigest()
+                payloads[asset["browser_download_url"]]=data
+            with patch("personal_core.updates.latest",return_value=release_info(meta)),patch("personal_core.updates.config_dir",return_value=root),patch("personal_core.updates.shutil.which",return_value="trusted-cli"),patch("personal_core.updates.fetch_bytes",side_effect=lambda url,limit:payloads[url]),patch("personal_core.updates.subprocess.run",return_value=Mock(returncode=0)) as run:
+                result=stage_update("0.16.0")
+                self.assertEqual(result["status"],"downloaded_verified")
+                self.assertFalse(result["installed"])
+                self.assertEqual(Path(result["bundle"]).read_bytes(),body)
+                self.assertEqual(run.call_args.args[0][:2],["trusted-cli","verify"])
+                with self.assertRaises(UpdateError): stage_update("0.16.0")
