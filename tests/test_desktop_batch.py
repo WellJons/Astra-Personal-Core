@@ -26,6 +26,22 @@ class BatchTest(unittest.TestCase):
     def test_validation(self):
         for v in ([],STEPS*4,[{"action":"shell","kind":"Edit","name":"test"}],[{"action":"invoke","kind":"Edit","name":"test"}],[{"action":"set_text","kind":"Edit","name":"test","text":"x\ny"}]):
             with self.assertRaises(ValueError):parse_steps(json.dumps(v))
+    def test_scoped_steps_and_expected_value(self):
+        steps=[{"action":"invoke","kind":"Button","name":"Play","parent_name":"Player","region":"bottom"},
+               {"action":"expect_value","kind":"Edit","name":"Search","text":"Sonne"}]
+        parsed=parse_steps(json.dumps(steps))
+        self.assertEqual(parsed,steps)
+        execute=Mock(return_value={"status":"completed","steps":[{"index":0,"action":"invoke","status":"invoked_unverified"},{"index":1,"action":"expect_value","status":"verified"}]})
+        r=run_batch("123",45,json.dumps(steps),True,allow_text=True,platform="win32",inventory=self.inv(),executor=execute)
+        self.assertTrue(r["final_condition_observed"])
+        self.assertFalse(r["application_outcome_verified"])
+        self.assertEqual(run_batch("123",45,json.dumps(steps),True,platform="win32",executor=execute)["status"],"text_entry_disabled")
+        with self.assertRaises(ValueError):parse_steps(json.dumps([{**steps[0],"region":"left"}]))
+        with self.assertRaises(ValueError):parse_steps(json.dumps([{**steps[0],"parent_name":42}]))
+        execute.return_value={"status":"completed","steps":[{"index":0,"action":"invoke","status":"verified"}]}
+        r=run_batch("123",45,json.dumps(steps),True,allow_text=True,platform="win32",inventory=self.inv(),executor=execute)
+        self.assertEqual(r["status"],"outcome_unknown")
+        self.assertEqual(r["completed_steps"],0)
     def test_timeout_unknown(self):
         import subprocess
         with patch("personal_core.desktop_batch.Path.is_file",return_value=True),patch("personal_core.desktop_batch.subprocess.run",side_effect=subprocess.TimeoutExpired("helper",12)) as run:

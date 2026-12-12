@@ -30,7 +30,17 @@ try {
         $s=$s -replace '[\x00-\x1f\x7f]',''
         if ($s.Length -gt $n) { return $s.Substring(0,$n) }; return $s
     }
+    function RelativeRegion($rect,$rootRect) {
+        if($rect.IsEmpty -or $rootRect.IsEmpty -or $rootRect.Width -le 0 -or $rootRect.Height -le 0 -or $rect.Width -le 0 -or $rect.Height -le 0){return $null}
+        $x=$rect.Left+$rect.Width/2;$y=$rect.Top+$rect.Height/2
+        if($x -lt $rootRect.Left -or $x -ge $rootRect.Right -or $y -lt $rootRect.Top -or $y -ge $rootRect.Bottom){return $null}
+        $rel=($y-$rootRect.Top)/$rootRect.Height
+        if($rel -lt (1.0/3)){return 'top'}
+        if($rel -lt (2.0/3)){return 'middle'}
+        return 'bottom'
+    }
     function Scan($walker,[string]$view,[int]$deadline) {
+    $rootRect=$root.Current.BoundingRectangle
     $q=[System.Collections.Generic.Queue[object]]::new()
     $q.Enqueue(@{element=$root;depth=0;parent=''})
     $result=[System.Collections.Generic.List[object]]::new()
@@ -48,16 +58,17 @@ try {
                 $matches=$true
                 foreach($term in $req.terms) { if (-not $hay.Contains([string]$term)) {$matches=$false;break} }
                 if ($matches) {
-                    $rect=$cur.BoundingRectangle;$bounds=$null
+                    $rect=$cur.BoundingRectangle;$bounds=$null;$region=$null
                     if (-not $rect.IsEmpty -and $rect.Width -gt 0 -and $rect.Height -gt 0 -and -not $cur.IsOffscreen) {
                         $bounds=@{left=$rect.Left;top=$rect.Top;right=$rect.Right;bottom=$rect.Bottom}
+                        $region=RelativeRegion $rect $rootRect
                     }
                     $patterns=@()
                     foreach ($p in @([System.Windows.Automation.InvokePattern]::Pattern,[System.Windows.Automation.SelectionItemPattern]::Pattern,[System.Windows.Automation.TogglePattern]::Pattern,[System.Windows.Automation.ExpandCollapsePattern]::Pattern,[System.Windows.Automation.ValuePattern]::Pattern)) {
                         $obj=$null
                         if ($el.TryGetCurrentPattern($p,[ref]$obj)) { $patterns+=($p.ProgrammaticName -replace 'PatternIdentifiers.Pattern','') }
                     }
-                    $result.Add(@{name=$name;automation_id=$id;kind=$kind;parent=$item.parent;depth=$item.depth;enabled=$cur.IsEnabled;offscreen=$cur.IsOffscreen;bounds=$bounds;patterns=$patterns})
+                    $result.Add(@{name=$name;automation_id=$id;kind=$kind;parent=$item.parent;depth=$item.depth;enabled=$cur.IsEnabled;offscreen=$cur.IsOffscreen;bounds=$bounds;region=$region;patterns=$patterns})
                 }
             }
             if ($item.depth -ge 10) {$limited=$true;continue}

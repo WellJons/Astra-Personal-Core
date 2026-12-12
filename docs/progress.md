@@ -111,3 +111,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 1.0.6: implemented opt-in bounded exact-window semantic UIA batches, waits, verified Edit updates, sequential progress reporting, tests and acceptance A25. Managed provider live compatibility unverified; no learned scenario persistence yet.
 
 1.0.7: optional persistent semantic UI templates with parameterized literal input, exact foreground app preview, revision control and explicit reported outcomes. Existing backup covers the table. No automatic replay or native approval bypass. Actual UIA execution remains desktop acceptance.
+
+1.0.8: scoped semantic selectors, relative window region metadata, exact value assertions, stricter helper result validation and monotonic scenario revisions. No added dependency or settings. Live Electron support remains unverified; alternative WinApp CLI action execution not included.

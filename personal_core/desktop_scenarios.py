@@ -30,9 +30,9 @@ def revision_check(revision):
 def template_steps(value):
     steps=parse_steps(value)
     for step in steps:
-        if step["action"]=="set_text" and step["text"]!=PLACEHOLDER:
+        if step["action"] in ("set_text","expect_value") and step["text"]!=PLACEHOLDER:
             raise ValueError("Use {{input}} rather than storing literal text")
-        if PLACEHOLDER in step["name"] or PLACEHOLDER in step.get("automation_id",""):
+        if any(PLACEHOLDER in step.get(k,"") for k in ("name","automation_id","parent_name","region")):
             raise ValueError("Do not substitute control selectors")
     return steps
 
@@ -45,6 +45,9 @@ class Scenarios:
                 steps_json TEXT NOT NULL, revision INTEGER NOT NULL,
                 successes INTEGER NOT NULL DEFAULT 0, failures INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+            db.execute("CREATE TABLE IF NOT EXISTS desktop_scenario_clock(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL)")
+            db.execute("INSERT OR IGNORE INTO desktop_scenario_clock VALUES(1,0)")
+            db.execute("UPDATE desktop_scenario_clock SET revision=MAX(revision,COALESCE((SELECT MAX(revision) FROM desktop_scenarios),0)) WHERE id=1")
     def save(self,alias,title,exe,steps_json,expected_revision=0,confirmed=False):
         if confirmed is not True:return {"status":"explicit_request_required",**BASE}
         alias_check(alias);title=clean(title,100);exe=exe_check(exe)
@@ -58,10 +61,14 @@ class Scenarios:
             if rev!=expected_revision:return {"status":"revision_conflict","revision":rev,**BASE}
             if not row and db.execute("SELECT COUNT(*) FROM desktop_scenarios").fetchone()[0]>=MAX_SCENARIOS:
                 return {"status":"scenario_limit",**BASE}
+            clock=db.execute("SELECT revision FROM desktop_scenario_clock WHERE id=1").fetchone()[0]
+            if clock>=2**63-3:return {"status":"revision_limit",**BASE}
+            new_revision=clock+1
+            db.execute("UPDATE desktop_scenario_clock SET revision=? WHERE id=1",(new_revision,))
             db.execute("""INSERT INTO desktop_scenarios(alias,title,exe,steps_json,revision) VALUES(?,?,?,?,?)
                 ON CONFLICT(alias) DO UPDATE SET title=excluded.title,exe=excluded.exe,steps_json=excluded.steps_json,
-                revision=excluded.revision,successes=0,failures=0,updated_at=CURRENT_TIMESTAMP""",(alias,title,exe,payload,rev+1))
-        return {"status":"saved","alias":alias,"revision":rev+1,"step_count":len(steps),**BASE}
+                revision=excluded.revision,successes=0,failures=0,updated_at=CURRENT_TIMESTAMP""",(alias,title,exe,payload,new_revision))
+        return {"status":"saved","alias":alias,"revision":new_revision,"step_count":len(steps),**BASE}
     def catalog(self,query=""):
         terms=norm(clean(query,120,False)).split()
         with self.store.connect() as db:
@@ -71,7 +78,7 @@ class Scenarios:
             if not all(t in norm(" ".join((row["alias"],row["title"],row["exe"]))) for t in terms):continue
             steps=template_steps(row["steps_json"])
             found.append({k:row[k] for k in ("alias","title","exe","revision","successes","failures","updated_at")}|
-                         {"step_count":len(steps),"needs_input":any(s["action"]=="set_text" for s in steps)})
+                         {"step_count":len(steps),"needs_input":any(s["action"] in ("set_text","expect_value") for s in steps)})
         return {"status":"ok","scenarios":found[:12],"more":len(found)>12,"total_matches":len(found),**BASE}
     def prepare(self,alias,input_text="",*,platform=None,inventory=None):
         alias_check(alias)
@@ -81,7 +88,7 @@ class Scenarios:
             row=db.execute("SELECT * FROM desktop_scenarios WHERE alias=?",(alias,)).fetchone()
         if row is None:return {"status":"not_found",**BASE}
         steps=template_steps(row["steps_json"])
-        needs_input=any(s["action"]=="set_text" for s in steps)
+        needs_input=any(s["action"] in ("set_text","expect_value") for s in steps)
         if needs_input and not input_text.strip():return {"status":"input_required","alias":alias,**BASE}
         if not needs_input and input_text:raise ValueError("Unexpected input")
         if (sys.platform if platform is None else platform)!="win32":return {"status":"unsupported",**BASE}
@@ -91,7 +98,7 @@ class Scenarios:
         if len(candidates)!=1:return {"status":"target_not_foreground","exe":row["exe"],**BASE}
         window=candidates[0]
         if needs_input:
-            steps=[{**s,"text":input_text} if s["action"]=="set_text" else s for s in steps]
+            steps=[{**s,"text":input_text} if s["action"] in ("set_text","expect_value") else s for s in steps]
         encoded=json.dumps(steps,ensure_ascii=False,separators=(",",":"))
         parse_steps(encoded)
         return {"status":"preview","alias":alias,"revision":row["revision"],"exe":row["exe"],

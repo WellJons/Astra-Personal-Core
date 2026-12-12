@@ -2,6 +2,12 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.8
+- Batch selectors can narrow exact name/type by observed named ancestor and relative top/middle/bottom region, without saved coordinates or choosing an arbitrary match.
+- Added read-only exact Edit value assertions and final-condition reporting; provider invocation is still not application outcome verification.
+- Scenario revisions no longer repeat after removal/recreation. Expect-value templates use the same literal input placeholder.
+- Existing managed UIA inspection reports relative regions. No new dependencies or settings.
+
 ## 1.0.7
 - Optional local app scenario memory: save explicitly requested semantic templates, list by app/task, prepare a preview for the exact foreground executable, record owner-reported outcomes and revise/remove by revision.
 - Literal text inputs are substituted at preview time, not stored; no coordinates, saved execution consent or automatic replay. Existing core.sqlite3 backup covers templates.

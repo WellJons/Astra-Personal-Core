@@ -39,6 +39,19 @@ class ScenarioTest(unittest.TestCase):
         self.assertEqual(self.s.feedback("music-search",1,"remove",True)["status"],"revision_conflict")
         self.assertEqual(self.s.feedback("music-search",2,"remove",True)["status"],"removed")
         self.assertEqual(self.s.catalog()["total_matches"],0)
+    def test_recreate_does_not_reuse_revision(self):
+        first=self.save()["revision"]
+        self.assertEqual(self.s.feedback("music-search",first,"remove",True)["status"],"removed")
+        later=self.save()["revision"]
+        self.assertGreater(later,first)
+        self.assertEqual(self.s.feedback("music-search",first,"success",True)["status"],"revision_conflict")
+    def test_expected_value_template(self):
+        steps=json.dumps([{"action":"expect_value","kind":"Edit","name":"Search","text":"{{input}}","parent_name":"Search panel","region":"top"}])
+        self.save(steps=steps)
+        r=self.s.prepare("music-search","New song",platform="win32",inventory=self.inventory())
+        self.assertEqual(json.loads(r["steps_json"])[0]["text"],"New song")
+        self.assertTrue(r["needs_input"])
+        with self.assertRaises(ValueError):self.save(1,steps.replace("{{input}}","private literal"))
     def test_no_literal_text_or_coordinates(self):
         with self.assertRaises(ValueError):self.save(steps=STEPS.replace("{{input}}","literal"))
         with self.assertRaises(ValueError):self.s.save("demo","Demo","C:\\app.exe",STEPS,confirmed=True)

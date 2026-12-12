@@ -11,6 +11,8 @@ from .desktop_windows import _windows
 MAX_STEPS=10
 BASE={"global_keyboard_input":False,"clipboard_used":False,"automatic_retry":False,"rollback":False}
 TYPES={"Button","Hyperlink","Edit","TabItem","MenuItem","ListItem","Text"}
+REGIONS={"top","middle","bottom"}
+STEP_STATUS={"invoke":"invoked_unverified","wait_for":"observed","set_text":"verified","expect_value":"verified"}
 SCRIPT=r'''
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false)
@@ -27,20 +29,38 @@ try {
     function Finish([string]$status) {
         @{status=$status;steps=@($results.ToArray());failed_index=$(if($status -eq 'completed'){$null}else{$index});attempted_current=$attempted}|ConvertTo-Json -Compress -Depth 6
     }
-    function InScope($element,$root) {
+    function InScope($element,$root,[string]$ancestorName) {
         $walker=[System.Windows.Automation.TreeWalker]::RawViewWalker
-        $node=$element
+        $node=$element;$ancestorMatched=[string]::IsNullOrEmpty($ancestorName)
         for($j=0;$j -lt 50 -and $null -ne $node;$j++){
             if($node.Current.IsPassword){return $false}
-            if([System.Windows.Automation.Automation]::Compare($node,$root)){return $true}
+            if($j -gt 0 -and $node.Current.Name -ceq $ancestorName){$ancestorMatched=$true}
+            if([System.Windows.Automation.Automation]::Compare($node,$root)){return $ancestorMatched}
             $node=$walker.GetParent($node)
         }
         return $false
+    }
+    function InRegion($element,$root,[string]$region) {
+        if ([string]::IsNullOrEmpty($region)){return $true}
+        $r=$root.Current.BoundingRectangle;$e=$element.Current.BoundingRectangle
+        if($r.IsEmpty -or $e.IsEmpty -or $r.Width -le 0 -or $r.Height -le 0 -or $e.Width -le 0 -or $e.Height -le 0){return $false}
+        $x=$e.Left+$e.Width/2;$y=$e.Top+$e.Height/2
+        if($x -lt $r.Left -or $x -ge $r.Right -or $y -lt $r.Top -or $y -ge $r.Bottom){return $false}
+        $rel=($y-$r.Top)/$r.Height
+        $actual=if($rel -lt (1.0/3)){'top'}elseif($rel -lt (2.0/3)){'middle'}else{'bottom'}
+        return ($actual -ceq $region)
+    }
+    function ExpectedValue($element,[string]$value) {
+        $p=$null
+        if(-not $element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$p)){return 'value_pattern_unavailable'}
+        if([string]::Equals($p.Current.Value,$value,[StringComparison]::Ordinal)){return 'verified'}
+        return 'value_mismatch'
     }
     foreach($step in $req.steps) {
         $attempted=$false
         $deadline=[Math]::Min(8000,$clock.ElapsedMilliseconds + 1200)
         $element=$null
+        $valueStatus='element_not_found'
         do {
             if([PCForeground]::GetForegroundWindow() -ne $handle){Finish 'target_not_foreground';exit 0}
             $root=[System.Windows.Automation.AutomationElement]::FromHandle($handle)
@@ -53,20 +73,32 @@ try {
                 $c=$candidate.Current
                 if(($c.ControlType.ProgrammaticName -replace '^ControlType\.','') -cne $step.kind -or $c.IsPassword -or $c.IsOffscreen -or -not $c.IsEnabled){continue}
                 if($step.automation_id -and $c.AutomationId -cne $step.automation_id){continue}
-                if(InScope $candidate $root){$matches.Add($candidate)}
+                if((InScope $candidate $root ([string]$step.parent_name)) -and (InRegion $candidate $root ([string]$step.region))){$matches.Add($candidate)}
             }
             if($matches.Count -gt 1){Finish 'ambiguous_element';exit 0}
-            if($matches.Count -eq 1){$element=$matches[0];break}
-            if($step.action -ne 'wait_for'){break}
+            if($matches.Count -eq 1){
+                if($step.action -eq 'expect_value'){
+                    $valueStatus=ExpectedValue $matches[0] ([string]$step.text)
+                    if($valueStatus -eq 'value_pattern_unavailable'){Finish $valueStatus;exit 0}
+                    if($valueStatus -eq 'verified'){$element=$matches[0];break}
+                } else {$element=$matches[0];break}
+            }
+            if($step.action -notin @('wait_for','expect_value')){break}
             Start-Sleep -Milliseconds 120
         } while($clock.ElapsedMilliseconds -lt $deadline)
-        if($null -eq $element){Finish 'element_not_found';exit 0}
+        if($null -eq $element){Finish $valueStatus;exit 0}
         if($clock.ElapsedMilliseconds -gt 8000){Finish 'time_budget';exit 0}
-        if([PCForeground]::GetForegroundWindow() -ne $handle -or -not (InScope $element $root)){Finish 'target_changed';exit 0}
+        if([PCForeground]::GetForegroundWindow() -ne $handle -or -not (InScope $element $root ([string]$step.parent_name)) -or -not (InRegion $element $root ([string]$step.region))){Finish 'target_changed';exit 0}
         $cur=$element.Current
-        if($cur.IsPassword -or $cur.IsOffscreen -or -not $cur.IsEnabled){Finish 'element_changed';exit 0}
+        if($cur.IsPassword -or $cur.IsOffscreen -or -not $cur.IsEnabled -or $cur.Name -cne $step.name -or
+            ($cur.ControlType.ProgrammaticName -replace '^ControlType\.','') -cne $step.kind -or
+            ($step.automation_id -and $cur.AutomationId -cne $step.automation_id)){Finish 'element_changed';exit 0}
         if($step.action -eq 'wait_for'){
             $results.Add(@{index=$index;action=$step.action;status='observed'})
+        } elseif($step.action -eq 'expect_value'){
+            $check=ExpectedValue $element ([string]$step.text)
+            if($check -ne 'verified'){Finish $check;exit 0}
+            $results.Add(@{index=$index;action=$step.action;status='verified'})
         } elseif($step.action -eq 'set_text'){
             $pattern=$null
             if(-not $element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern,[ref]$pattern) -or $pattern.Current.IsReadOnly){Finish 'value_pattern_unavailable';exit 0}
@@ -94,14 +126,15 @@ def parse_steps(value):
     steps=json.loads(value)
     if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:raise ValueError("Expected 1-10 steps")
     for step in steps:
-        if not isinstance(step,dict) or set(step)-{"action","kind","name","automation_id","text"}:raise ValueError("Invalid step")
+        if not isinstance(step,dict) or set(step)-{"action","kind","name","automation_id","parent_name","region","text"}:raise ValueError("Invalid step")
         action=step.get("action");kind=step.get("kind")
-        if action not in ("wait_for","set_text","invoke") or kind not in TYPES:raise ValueError("Unsupported action or kind")
-        for key in ("name","automation_id"):
+        if action not in STEP_STATUS or kind not in TYPES:raise ValueError("Unsupported action or kind")
+        for key in ("name","automation_id","parent_name"):
             v=step.get(key,"")
             if not isinstance(v,str) or len(v)>160 or any(ord(c)<32 or ord(c)==127 for c in v) or (key=="name" and not v.strip()):
                 raise ValueError("Exact element name required")
-        if action=="set_text":
+        if not isinstance(step.get("region",""),str) or step.get("region","") not in ("",*REGIONS):raise ValueError("Invalid relative region")
+        if action in ("set_text","expect_value"):
             v=step.get("text")
             if kind!="Edit" or not isinstance(v,str) or len(v)>500 or any(ord(c)<32 or ord(c)==127 for c in v):raise ValueError("Invalid literal Edit text")
         elif "text" in step:raise ValueError("Unexpected text")
@@ -126,7 +159,7 @@ def run_batch(hwnd,pid,steps_json,confirmed=False,*,allow_text=False,platform=No
     if not isinstance(hwnd,str) or not re.fullmatch(r"[1-9][0-9]{0,18}",hwnd) or int(hwnd)>2**63-1 or type(pid) is not int or not 1<=pid<=2**31-1:
         raise ValueError("Invalid window identity")
     steps=parse_steps(steps_json)
-    if any(s["action"]=="set_text" for s in steps) and allow_text is not True:
+    if any(s["action"] in ("set_text","expect_value") for s in steps) and allow_text is not True:
         return {**BASE,"status":"text_entry_disabled","steps":[]}
     if (sys.platform if platform is None else platform)!="win32":return {**BASE,"status":"unsupported","steps":[]}
     packet=(inventory or _windows)()
@@ -136,13 +169,14 @@ def run_batch(hwnd,pid,steps_json,confirmed=False,*,allow_text=False,platform=No
     result=(executor or _execute)({"hwnd":hwnd,"pid":pid,"steps":steps})
     if not isinstance(result,dict) or not isinstance(result.get("steps"),list):
         result={"status":"outcome_unknown","steps":[],"attempted_current":None}
-    allowed={"observed","verified","invoked_unverified"}
     done=[]
     for i,entry in enumerate(result["steps"][:len(steps)]):
-        if not isinstance(entry,dict) or entry.get("index")!=i or entry.get("action")!=steps[i]["action"] or entry.get("status") not in allowed:break
+        if not isinstance(entry,dict) or entry.get("index")!=i or entry.get("action")!=steps[i]["action"] or entry.get("status")!=STEP_STATUS[steps[i]["action"]]:break
         done.append({"index":i,"action":entry["action"],"status":entry["status"]})
     status=result.get("status","outcome_unknown")
     if status=="completed" and len(done)!=len(steps):status="outcome_unknown"
+    final_check=(status=="completed" and done[-1]["action"] in ("wait_for","expect_value","set_text")) if done else False
     return {**BASE,"status":status,"steps":done,"completed_steps":len(done),"total_steps":len(steps),
+            "final_condition_observed":final_check,"application_outcome_verified":False,
             "attempted_current":result.get("attempted_current"),"failed_index":result.get("failed_index"),
             "note":"Invoke reports a provider call, not the final app outcome. Verify requested result with the native UI or media session. Stop on failure or uncertainty; no automatic replay or rollback."}
