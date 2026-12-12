@@ -7,7 +7,7 @@ from personal_core.profile import DEFAULTS
 class DispatchTest(unittest.TestCase):
     def test_tools_and_dispatch(self):
         with patch("personal_core.astra_plugin.load",return_value=DEFAULTS), patch("personal_core.astra_plugin.public_preferences",return_value={"tone":"neutral"}), Harness(PersonalCorePlugin()) as h:
-            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search"})
+            self.assertEqual(set(h.tool_names()),{"personal_core_status","personal_preferences","personal_system_snapshot","personal_diagnostic_catalog","personal_diagnostic_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_music_search","personal_project_list","personal_project_resume","personal_project_save"})
             for name in h.tool_names():
                 self.assertEqual(h.schema(name)["type"],"object")
             p=h.call_tool("personal_preferences")
@@ -40,6 +40,15 @@ class DispatchTest(unittest.TestCase):
             self.assertEqual(link["status"],"ok")
             self.assertFalse(link["opens_browser"])
             self.assertEqual(h.call_tool("personal_music_search",service="other",query="test").json["status"],"invalid_request")
+            with patch("personal_core.astra_plugin.available_projects",return_value=[{"alias":"demo"}]):
+                self.assertEqual(h.call_tool("personal_project_list").json["projects"][0]["alias"],"demo")
+            with patch("personal_core.astra_plugin.read_checkpoint",return_value={"status":"unavailable"}) as read:
+                self.assertEqual(h.call_tool("personal_project_resume",alias="demo").json["status"],"unavailable")
+                read.assert_called_once_with("demo")
+            with patch("personal_core.astra_plugin.save_checkpoint",return_value={"status":"revision_conflict","saved":False}) as save:
+                r=h.call_tool("personal_project_save",alias="demo",expected_revision=1,state="active",summary="Test",next_step="Review",blockers="").json
+                self.assertFalse(r["saved"])
+                save.assert_called_once_with("demo",1,"active","Test","Review","")
             catalog=h.call_tool("personal_diagnostic_catalog").json
             self.assertFalse(catalog["executes"])
             preview=h.call_tool("personal_diagnostic_preview",name="linux-health").json

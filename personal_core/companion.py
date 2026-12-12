@@ -44,3 +44,32 @@ HINTS={
 def initiative_hint(mode):
     if not isinstance(mode,str) or mode not in HINTS: raise ValueError("Unknown mode")
     return {"status":"ok","mode":mode,"hint":HINTS[mode],"persona":"preserve_native","sends_message":False,"executes":False}
+
+
+class ReturnDetector:
+    """Process-local edge detection from explicitly invoked session snapshots."""
+    def __init__(self):
+        import threading
+        self.lock=threading.Lock()
+        self.previous=None
+        self.threshold=None
+        self.last_sample=None
+        self.last_return=None
+    def observe(self,metrics,minutes,now=None):
+        import time
+        if type(minutes) is not int or minutes not in (5,15,30,60):
+            raise ValueError("Invalid threshold")
+        now=time.monotonic() if now is None else now
+        with self.lock:
+            idle=metrics.get("idle_seconds")
+            if metrics.get("status")!="ok" or type(idle) is not int or idle<0:
+                self.previous=None; self.last_sample=None
+                return {"status":"unavailable","returned":False,"sends_message":False}
+            # No greeting on startup, after an unknown gap, or a settings change.
+            fresh=self.last_sample is not None and 0<=now-self.last_sample<=120 and self.threshold==minutes
+            edge=fresh and self.previous is not None and self.previous>=minutes*60 and idle<=30
+            cooldown=self.last_return is None or now-self.last_return>=600
+            returned=bool(edge and cooldown)
+            self.previous=idle; self.last_sample=now; self.threshold=minutes
+            if returned: self.last_return=now
+            return {"status":"ok","returned":returned,"idle_seconds":idle,"sends_message":False,"executes":False,"persona":"preserve_native"}

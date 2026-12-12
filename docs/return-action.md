@@ -1,0 +1,5 @@
+# Return after inactivity
+
+The new return_status_action is a stateful predicate, not an automatic trigger. Invoke through a user-configured native schedule at intervals no greater than 120 seconds, if that scheduler and action-result conditions are supported in the installed app. It needs one observed idle period (5/15/30/60 minutes) followed by a fresh snapshot with at most 30 seconds idle. It returns returned=true once, with a ten-minute cooldown. Startup, unavailable data, long sample gaps and changed thresholds do not generate greetings. State is process-local and resets on restart. The Windows session may differ over SSH.
+
+If the native editor can condition on returned=true, attach a user-selected notification or other ordinary native action. This plugin neither speaks nor sends a chat message itself. No polling, schedule, DOM or new host permissions are installed. SDK fire_trigger is documented but not requested in this version. Any future trigger permission must be separately reviewed. No real desktop behavior or native conditional routing has yet been tested.

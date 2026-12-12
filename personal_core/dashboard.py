@@ -14,6 +14,7 @@ from .apps import app_store
 from .projects import git_summary
 from .knowledge import Knowledge,SCOPES as KNOWLEDGE_SCOPES
 from .experience import Experience
+from .checkpoints import local_checkpoints
 from pathlib import Path
 
 LABELS={"language":"Язык","tone":"Стиль общения","detail":"Подробность","commands":"Формат команд","initiative":"Инициативность","diagnostics":"Передача диагностики Астре"}
@@ -301,6 +302,51 @@ def launch(db_path):
         ttk.Button(kb,text=label,command=guard(fn)).pack(side="left",padx=3)
     ttk.Label(kt,text="Только обезличенные рабочие знания. Доступ к личной памяти не выдаётся.").pack(anchor="w")
     guard(refresh_knowledge)()
+    ct=tab("Контекст проектов")
+    cp=local_checkpoints()
+    ctree=ttk.Treeview(ct,columns=("alias","title","access","revision"),show="headings",selectmode="browse",height=7)
+    for key,label in (("alias","Псевдоним"),("title","Название"),("access","Доступ"),("revision","Версия")):
+        ctree.heading(key,text=label)
+    ctree.column("alias",width=120); ctree.column("title",width=300); ctree.column("access",width=70); ctree.column("revision",width=70)
+    ctree.pack(fill="both",expand=True)
+    ctext=tk.Text(ct,height=9,wrap="word",state="disabled"); ctext.pack(fill="both",expand=True,pady=8)
+    def refresh_cp():
+        ctree.delete(*ctree.get_children())
+        ctext.configure(state="normal"); ctext.delete("1.0","end"); ctext.configure(state="disabled")
+        for r in cp.list_local(): ctree.insert("","end",iid=r["alias"],values=(r["alias"],r["title"],"Да" if r["enabled"] else "Нет",r["revision"]))
+    def cp_selection():
+        ids=ctree.selection()
+        if not ids: raise ValueError("Выбери проект")
+        return ids[0]
+    def cp_history(_event=None):
+        ids=ctree.selection()
+        if not ids: return
+        ctext.configure(state="normal"); ctext.delete("1.0","end")
+        for r in cp.history_local(ids[0]):
+            ctext.insert("end","Версия "+str(r["revision"])+" • "+r["created_at"]+" • "+r["state"]+"\n"+r["summary"]+"\nСледующий шаг: "+r["next_step"]+"\nПрепятствия: "+r["blockers"]+"\n\n")
+        ctext.configure(state="disabled")
+    def cp_add():
+        from tkinter import simpledialog
+        alias=simpledialog.askstring("Проект","Псевдоним: a-z, 0-9, дефис",parent=root)
+        if not alias: return
+        title=simpledialog.askstring("Проект","Несекретное название",parent=root)
+        if not title: return
+        if not messagebox.askyesno("Доступ к контексту","Разрешить Астре читать и сохранять несекретные краткие записи этого проекта по твоей просьбе? Они доступны из любого чата с плагином. Не сохраняй секреты.",parent=root): return
+        cp.register(alias,title,confirmed=True); refresh_cp()
+    def cp_toggle(enabled):
+        alias=cp_selection()
+        if messagebox.askyesno("Доступ к контексту",("Разрешить доступ к несекретным записям?" if enabled else "Отключить дальнейший доступ?"),parent=root):
+            cp.set_enabled(alias,enabled,confirmed=True); refresh_cp()
+    def cp_remove():
+        alias=cp_selection()
+        if messagebox.askyesno("Удалить","Удалить локальную историю этого проекта?",parent=root):
+            cp.remove(alias,confirmed=True); refresh_cp()
+    ctree.bind("<<TreeviewSelect>>",cp_history)
+    cb=ttk.Frame(ct); cb.pack(fill="x")
+    for label,fn in (("Добавить",cp_add),("Обновить",refresh_cp),("Разрешить",lambda:cp_toggle(True)),("Отключить",lambda:cp_toggle(False)),("Удалить",cp_remove)):
+        ttk.Button(cb,text=label,command=guard(fn)).pack(side="left",padx=3)
+    ttk.Label(ct,text="Только явно сохранённые краткие записи; исходные файлы не читаются.").pack(anchor="w",pady=6)
+    guard(refresh_cp)()
     root.after(100,poll); root.mainloop()
 
 def main():
