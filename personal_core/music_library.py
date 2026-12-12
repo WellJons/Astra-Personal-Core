@@ -47,6 +47,27 @@ class MusicLibrary:
             item["search_url"]=music_search_link(service,query)["url"]
             found.append(item)
         return {"status":"ok","tracks":found,"next_offset":offset+PAGE if len(rows)>PAGE else None,"service":service,"reference_only":True,"starts_playback":False,"catalogue_searched":False}
+    def playlists(self):
+        with self.store.connect() as db:
+            rows=db.execute("""SELECT MIN(playlist) AS name,COUNT(*) AS tracks,MAX(id) AS latest_id
+                FROM music_tracks GROUP BY playlist_key ORDER BY latest_id DESC""").fetchall()
+        return {"status":"ok","playlists":[{"name":r["name"],"tracks":r["tracks"]} for r in rows],
+                "reference_only":True,"account_changed":False}
+
+    def move(self,ident,playlist):
+        if type(ident) is not int or not 1<=ident<=2**63-1:raise ValueError("Invalid track ID")
+        playlist=clean(playlist,60); key=norm(playlist)
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("SELECT * FROM music_tracks WHERE id=?",(ident,)).fetchone()
+            if row is None:return {"status":"not_found","moved":False}
+            if row["playlist_key"]==key:return {"status":"unchanged","moved":False,"id":ident}
+            duplicate=db.execute("SELECT id FROM music_tracks WHERE title_key=? AND artist_key=? AND playlist_key=?",
+                (row["title_key"],row["artist_key"],key)).fetchone()
+            if duplicate:return {"status":"destination_exists","moved":False,"existing_id":duplicate["id"]}
+            db.execute("UPDATE music_tracks SET playlist=?,playlist_key=? WHERE id=?",(playlist,key,ident))
+        return {"status":"moved","moved":True,"id":ident,"playlist":playlist,"account_changed":False}
+
     def remove(self,ident):
         if type(ident) is not int or not 1<=ident<=2**63-1:raise ValueError("Invalid track ID")
         with self.store.connect() as db:

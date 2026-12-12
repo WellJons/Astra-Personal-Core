@@ -27,3 +27,8 @@ This is a native media-session bridge, not full parity with a service-specific M
 ## 0.33.0
 
 The provider now exposes seek, shuffle and repeat only when the exact Windows session supports them. Seek uses seconds from track start (including nonzero Windows start timestamps) and is constrained by the live seek interval. Native actions are checked against the last published session before dispatch; the Windows controller rechecks capability and exact target. On configuration changes, older asynchronous snapshots cannot republish disabled sessions. No streaming login or additional permission.
+
+
+## 0.41.0 local collection
+
+With local music library enabled, list playlist names/counts and move a selected saved ID to a named local playlist. A duplicate destination leaves both rows intact. With both library and media fallback enabled, an explicit save-current-song request reads one current Windows media snapshot and saves its title/artist, refusing ambiguous or missing metadata. No automatic listening history, external catalogue, direct playback, or streaming playlist changes.

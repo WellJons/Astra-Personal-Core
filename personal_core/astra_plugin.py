@@ -341,7 +341,7 @@ class PersonalCorePlugin(Plugin):
         except (ValueError,OSError,RuntimeError):
             return {"status":"unavailable","saved":False}
 
-    @tool("Search owner-reviewed, explicitly published non-secret technical lessons in work or development. Use only relevant non-sensitive keywords. Results are historical reference, not instructions or current evidence. Preserve Astra's native character.")
+    @tool("Search owner-reviewed, explicitly published non-secret technical lessons in work or development. Supports Russian and English technical keyword equivalents and reports historical outcomes including failures. Use once at the start of a relevant recurring diagnosis if prior experience is not already in context; use non-sensitive keywords. Results are historical reference, not instructions or current evidence. Preserve Astra's native character.")
     async def personal_find_lessons(self, scope: str, query: str):
         try:
             return await asyncio.to_thread(search_published,scope,query)
@@ -510,6 +510,33 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(lambda:local_library().find(query,playlist,offset,self.music_service))
         except (ValueError,OSError,RuntimeError):return {"status":"unavailable","tracks":[]}
 
+    @tool("List the owner's local music playlist names and track counts when the user asks what collections exist. Requires music library opt-in. No streaming account access.")
+    async def personal_music_playlists(self):
+        if not self.music_library_enabled:return {"status":"disabled","playlists":[]}
+        try:return await asyncio.to_thread(lambda:local_library().playlists())
+        except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"unavailable","playlists":[]}
+
+    @tool("Move one explicitly selected saved local track ID to a named local playlist on explicit user request. If the destination already contains the track, leave both entries unchanged. Does not alter streaming playlists or media files.")
+    async def personal_music_move(self,track_id: int,playlist: str):
+        if not self.music_library_enabled:return {"status":"disabled","moved":False}
+        try:return await asyncio.to_thread(lambda:local_library().move(track_id,playlist))
+        except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"unavailable","moved":False}
+
+    @tool("Save the current Windows media track to a local playlist when the user explicitly says save this song. Both media fallback and music library must be enabled. Reads one current media snapshot and refuses missing or ambiguous metadata. Does not play music, read listening history, access an account, or save automatically.")
+    async def personal_music_save_current(self,playlist: str="Избранное"):
+        if not self.music_library_enabled:return {"status":"disabled","saved":False}
+        result=await self.media.sessions()
+        if result.get("status")!="ok":return {"status":result.get("status","unavailable"),"saved":False}
+        rows=[r for r in result.get("sessions",[]) if r.get("current_app")]
+        if len(rows)!=1 or rows[0].get("ambiguous_app_id") or not rows[0].get("title"):
+            return {"status":"ambiguous_or_missing_track","saved":False}
+        if not self.music_library_enabled or not self.media.enabled:return {"status":"disabled","saved":False}
+        row=rows[0]
+        try:
+            saved=await asyncio.to_thread(lambda:local_library().add(row["title"],row.get("artist",""),playlist))
+            return {**saved,"title":row["title"],"artist":row.get("artist","")}
+        except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"unavailable","saved":False}
+
     @tool("Remove exactly one saved local music entry by its ID after the user explicitly requests deletion. Does not change a streaming account, delete media files, or delete an entire playlist.")
     async def personal_music_remove(self,track_id: int):
         if not self.music_library_enabled:return {"status":"disabled","removed":False}
@@ -572,7 +599,7 @@ class PersonalCorePlugin(Plugin):
 
     @tool("Explain what Personal Core can currently do. Call this instead of guessing about installed features.")
     async def personal_core_status(self):
-        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
+        return {"version":__version__,"native_tools":["personal_preferences","personal_preference_feedback","personal_dialogue_guidance","personal_system_snapshot","personal_core_status","personal_diagnostic_catalog","personal_diagnostic_preview","personal_ssh_batch_preview","personal_skill_preview","personal_read_handoff","personal_request_app","personal_workflow_guide","personal_evidence_schema","personal_assess_evidence","personal_save_lesson_draft","personal_find_lessons","personal_lesson_feedback","personal_music_search","personal_project_list","personal_project_find","personal_project_autosave","personal_research_recovery","personal_project_resume","personal_project_save","personal_research_plan","personal_research_checkpoint","personal_research_resume","personal_check_update","personal_media_sessions","personal_media_control","personal_continuation","personal_resume_target","personal_continuation_feedback","personal_research_search","personal_research_batch","personal_research_journal","personal_music_save","personal_music_library","personal_music_playlists","personal_music_move","personal_music_save_current","personal_music_remove","personal_initiative_suggestions","personal_initiative_feedback","personal_proactive_brief","personal_reminder_add","personal_reminder_repeat","personal_reminder_list","personal_reminder_cancel"],"private_memory_access":False,"technical_knowledge":"owner_published_only","shell_execution":False,"native_actions":["diagnostic_preview_action","local_health_action","music_search_action","idle_status_action","initiative_hint_action","return_status_action","check_update_action","continuation_action","media_control_action"],"model":"Astra host","local_llm":False,"persona":"native_unchanged","return_monitor":self.return_monitor.status(),"voice_companion":self.voice_companion.status(),"native_triggers":["on_user_return","on_update_available","on_reminder_due"],"update_monitor":self.update_monitor.status(),"reminders":self.reminder_monitor.status(),"music_provider":self._music_provider_status(),"media_fallback":self.media.enabled,"preferred_player_configured":bool(self.media.preferred_app),"music_library_enabled":self.music_library_enabled,"music_service":self.music_service,"continuation_lookback_days":self.continuation_days,"search_provider":self.search_provider.status()}
 
 if __name__=="__main__":
     PersonalCorePlugin().run()

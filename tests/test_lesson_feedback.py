@@ -28,6 +28,11 @@ class FeedbackTest(unittest.TestCase):
         self.vote(a);self.vote(b,"failed")
         self.assertEqual(self.k.search("work","rtsp")["matches"][0]["id"],a[0])
         self.assertEqual(self.k.search("work","rtsp socket")["matches"][0]["id"],b[0])
+    def test_outcome_signal(self):
+        e=self.lesson();self.vote(e,"failed")
+        self.assertEqual(self.k.search("work","таймаут")["matches"][0]["outcome_signal"],"failed_before")
+        self.vote(e,"helped",case="b"*32)
+        self.assertEqual(self.k.search("work","таймаут")["matches"][0]["outcome_signal"],"mixed_results")
     def test_changed_and_revoked(self):
         e=self.lesson();self.vote(e)
         with self.store.connect() as db:db.execute("UPDATE lessons SET remedy='New' WHERE id=?",(e[0],))

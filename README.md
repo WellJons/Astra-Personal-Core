@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.41.0
+- Bilingual technical keyword matching, symptom relevance, explicit historical outcome signals, and guidance to avoid repeating failed diagnostics. Owner-reviewed knowledge boundaries unchanged.
+- Local playlist overview, move by track ID without destructive duplicate merging, and explicit save-current-track using one Windows media snapshot. Existing opt-ins; no streaming account access or new permissions.
+
 ## 0.40.0
 - Persistent, explicitly requested response preference feedback: language, detail, command format, initiative and work-continuation mode. Local enum-only database; no chat logging, model retraining, or persona override. Saved overrides take precedence over base preferences until reset.
 - Combined dialogue/preference guidance discourages duplicate calls and forced conversational endings. Current-turn instructions take priority.

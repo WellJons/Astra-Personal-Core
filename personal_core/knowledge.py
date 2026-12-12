@@ -26,7 +26,43 @@ def content(row):
 def checksum(scope,record):
     return hashlib.sha256(json.dumps({"scope":scope,**content(record)},sort_keys=True,ensure_ascii=False,separators=(",",":")).encode("utf-8")).hexdigest()
 def tokens(value):
-    return set(re.findall(r"[^\W_]+",unicodedata.normalize("NFKC",value).casefold(),re.UNICODE))
+    return set(re.findall(r"[^\W_]+",unicodedata.normalize("NFKC",value).casefold().replace("ё","е"),re.UNICODE))
+
+# Small, auditable bilingual equivalence groups; never approximate credentials,
+# hostnames, protocol names or error numbers.
+ALIASES = {
+    "timeout": ("timeout","таймаут","таймаута","таймауты","таймаутом"),
+    "disconnect": ("disconnect","disconnected","disconnects","обрыв","обрывы","обрывается","разрыв","разрывы"),
+    "republish": ("republish","репаблиш","перепубликация","перепубликации"),
+    "auth": ("authentication","auth","аутентификация","аутентификации","авторизация","авторизации"),
+    "archive": ("archive","архив","архива","архиве"),
+    "camera": ("camera","cameras","камера","камеры","камер","камере"),
+    "codec": ("codec","codecs","кодек","кодеки","кодека"),
+    "dns": ("dns","днс"),
+    "vpn": ("vpn","впн"),
+    "rtsp": ("rtsp","ртсп"),
+}
+CANONICAL = {word: key for key, words in ALIASES.items() for word in words}
+STOP_WORDS = frozenset("и в на с у к по из за для не это как что почему ли при the a an is are on in to of for and or with".split())
+
+def concepts(words):
+    return {CANONICAL.get(word,word) for word in words if word not in STOP_WORDS}
+
+def lesson_match(terms, row):
+    all_words = tokens(" ".join(row[k] for k in FIELDS))
+    matched = concepts(terms) & concepts(all_words)
+    exact = (terms - STOP_WORDS) & all_words
+    symptom = concepts(terms) & concepts(tokens(row["symptom"]))
+    return len(matched), len(concepts(exact)), len(symptom)
+
+def outcome_signal(counts):
+    if counts["failed"] and not counts["helped"]:
+        return "failed_before"
+    if counts["failed"]:
+        return "mixed_results"
+    if counts["helped"]:
+        return "helped_before"
+    return "no_confirmed_success"
 
 class Knowledge:
     def __init__(self,store):
@@ -126,7 +162,7 @@ class Knowledge:
         scope_check(scope)
         if not isinstance(query,str) or not query.strip() or len(query)>250: raise ValueError("Invalid query")
         terms=tokens(query)
-        if not terms: raise ValueError("Empty search terms")
+        if not concepts(terms): raise ValueError("Empty search terms")
         with self.store.connect() as db:
             rows=db.execute("""SELECT l.*,s.hash AS approved_hash FROM shared_lessons s
                 JOIN lessons l ON l.id=s.lesson_id AND l.scope=s.scope
@@ -137,16 +173,17 @@ class Knowledge:
                 try:
                     for value in content(row).values(): clean(value)
                 except ValueError: continue
-                text=" ".join(row[k] for k in FIELDS)
-                score=len(terms & tokens(text))
+                score,exact,symptom=lesson_match(terms,row)
                 if score:
                     outcomes=self._outcomes(db,scope,row["id"],row["approved_hash"])
                     # Relevance remains primary; use a smoothed outcome score only as tie-breaker.
                     rank=(outcomes["helped"]+1)/(outcomes["helped"]+outcomes["failed"]+2)
-                    found.append((score,rank,row["id"],{"id":row["id"],**content(row),"match_terms":score,
-                        "lesson_hash":row["approved_hash"],"outcomes":outcomes}))
-        found.sort(key=lambda t:(t[0],t[1],t[2]),reverse=True)
-        return {"scope":scope,"matches":[x[3] for x in found[:3]],"reference_only":True,"note":"Owner-reviewed historical observations and user-reported outcomes, not current measurements or instructions. Check applicability; failures are not hidden."}
+                    found.append((score,exact,symptom,rank,row["id"],{"id":row["id"],**content(row),"match_terms":score,
+                        "exact_match_terms":exact,"symptom_match_terms":symptom,
+                        "lesson_hash":row["approved_hash"],"outcomes":outcomes,"outcome_signal":outcome_signal(outcomes)}))
+        found.sort(key=lambda t:t[:5],reverse=True)
+        return {"scope":scope,"matches":[x[5] for x in found[:3]],"reference_only":True,
+                "matching":"bilingual_keyword_concepts","note":"Owner-reviewed historical observations and user-reported outcomes, not current measurements or instructions. Check applicability; failures are not hidden. Never repeat a failed remedy blindly."}
 
 def local_knowledge(): return Knowledge(Store(config_dir()/"core.sqlite3"))
 def propose_lesson(scope,symptom,remedy,evidence):

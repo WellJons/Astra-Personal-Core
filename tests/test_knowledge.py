@@ -41,6 +41,14 @@ class KnowledgeTest(unittest.TestCase):
         for scope in ("personal","gaming"):
             with self.assertRaises(ValueError): self.draft(scope)
             with self.assertRaises(ValueError): self.k.search(scope,"RTSP")
+    def test_bilingual_concepts_and_scope(self):
+        i,h=self.verified();self.k.publish("work",i,h,confirmed=True)
+        r=self.k.search("work","как устранить таймаут РТСП")
+        self.assertEqual(r["matches"][0]["id"],i)
+        self.assertEqual(r["matches"][0]["match_terms"],2)
+        self.assertEqual(r["matches"][0]["exact_match_terms"],0)
+        self.assertEqual(self.k.search("development","таймаут")["matches"],[])
+        with self.assertRaises(ValueError):self.k.search("work","как и на")
     def test_validation(self):
         with self.assertRaises(ValueError): self.k.draft("work","x"*1201,"fix","test")
         with self.assertRaises(ValueError): self.k.search("work","")

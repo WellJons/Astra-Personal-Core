@@ -22,6 +22,16 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(len(self.lib.find(offset=10)["tracks"]),2)
         ident=r["tracks"][0]["id"];self.assertTrue(self.lib.remove(ident)["removed"])
         self.assertFalse(self.lib.remove(ident)["removed"])
+    def test_playlists_and_move(self):
+        a=self.lib.add("Track","Artist","Focus")["id"]
+        b=self.lib.add("Track","Artist","Other")["id"]
+        self.lib.add("Second","","focus")
+        self.assertEqual({p["name"].casefold():p["tracks"] for p in self.lib.playlists()["playlists"]},{"focus":2,"other":1})
+        self.assertEqual(self.lib.move(a,"OTHER")["status"],"destination_exists")
+        self.assertEqual(len(self.lib.find()["tracks"]),3)
+        self.assertTrue(self.lib.move(b,"New")["moved"])
+        self.assertEqual(self.lib.find(playlist="New")["tracks"][0]["id"],b)
+        self.assertEqual(self.lib.move(b,"new")["status"],"unchanged")
     def test_bad_arguments(self):
         for title in ("","x\nsecret","x"*141):
             with self.assertRaises(ValueError):self.lib.add(title)
