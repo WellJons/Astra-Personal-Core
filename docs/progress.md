@@ -2,21 +2,21 @@
 
 Equal-weight engineering estimates (12 categories), rounded arithmetic mean. This is a scope and validation estimate, not a count of lines or a measured probability. Full readiness requires actual user-desktop acceptance, not only passing CI. Keep the same categories in future reports.
 
-| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 | 0.31.1 | 0.32.0 | 0.33.0 | 0.34.0 | 0.34.1 candidate |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
-| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
-| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 | 92 | 92 | 92 | 92 | 92 | 92 |
-| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 | 88 | 88 | 88 | 88 | 88 | 88 |
-| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 |
-| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
-| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 72 | 82 | 82 | 82 |
-| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 | 84 | 84 | 84 | 84 | 84 | 84 |
-| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 88 | 88 |
-| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 | 55 | 55 | 55 | 55 | 57 | 57 |
-| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
-| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
-| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 76 | 76 | 77 | 77 | 78 | 79 | 80 | 80 |
+| Area | 0.19.0 baseline | 0.20.0 | 0.21.0 | 0.22.0 | 0.24.0 | 0.25.0 | 0.26.0 | 0.27.0 | 0.28.0 | 0.29.0 | 0.30.0 | 0.31.0 | 0.31.1 | 0.32.0 | 0.33.0 | 0.34.0 | 0.34.1 | 0.35.0 | 0.36.0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Native Astra integration | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
+| Native character/voice preserved by design | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+| Personalization | 80 | 80 | 80 | 80 | 80 | 85 | 90 | 90 | 90 | 92 | 92 | 92 | 92 | 92 | 92 | 92 | 92 | 94 | 94 |
+| Technical diagnostics | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 85 | 88 | 88 | 88 | 88 | 88 | 88 | 88 | 88 | 88 |
+| Technical knowledge | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 |
+| Project memory | 75 | 80 | 80 | 80 | 85 | 85 | 90 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 | 95 |
+| Music Controller replacement | 45 | 45 | 45 | 45 | 45 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 65 | 72 | 82 | 82 | 82 | 82 | 82 |
+| Auto Assistant replacement | 50 | 60 | 60 | 70 | 70 | 70 | 70 | 70 | 70 | 75 | 78 | 84 | 84 | 84 | 84 | 84 | 84 | 88 | 94 |
+| Long research | 40 | 45 | 60 | 60 | 75 | 75 | 75 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 80 | 88 | 88 | 88 | 88 |
+| Natural dialogue continuation | 35 | 40 | 40 | 40 | 40 | 40 | 45 | 45 | 45 | 45 | 48 | 55 | 55 | 55 | 55 | 57 | 57 | 62 | 62 |
+| Updates | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 | 75 |
+| Desktop integration validation | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 | 20 |
+| Overall (rounded) | 64 | 66 | 67 | 68 | 70 | 72 | 73 | 74 | 75 | 76 | 76 | 77 | 77 | 78 | 79 | 80 | 80 | 81 | 81 |
 
 0.20.0 adds eligible unfinished-work ranking, exclusion of paused/quota-blocked research, persistent revision-specific feedback and a native editor action. It cannot change model deadlines or force a new conversation turn. Actual speech/editor routing is still unverified; music service APIs and live desktop tests are outstanding. 100 for persona refers only to the absence of an override, not a measured model personality test.
 
@@ -54,8 +54,8 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 
 0.34.1 candidate: music commands compare live track metadata and duration to the published session before dispatch, refusing stale requests and refreshing the snapshot. Research batch preflight refusals now preserve the current unstarted query in the pending suffix and report actual network invocation/attempt counts. No new permission; overall estimate remains 80%.
 
-0.35.0 candidate: named project resolution independent of unsolicited suggestion filters; routine suggestions suppress existing covering draft/approved skills and respect persistent explicit pattern feedback. Auto Assistant estimate 88% (84 previously), natural dialogue continuation 62% (57 previously), personalization 94% (92 previously). Equal-weight overall rounds to 81%. No claim of autonomous host conversation turns or live desktop validation.
+0.35.0: named project resolution is independent of unsolicited suggestion filters; routine suggestions suppress existing covering draft/approved skills and respect persistent explicit pattern feedback. Auto Assistant estimate 88% (84 previously), natural dialogue continuation 62% (57 previously), personalization 94% (92 previously). Equal-weight overall 80.6%, rounded 81%. No claim of autonomous host conversation turns or live desktop validation.
 
-0.36.0 candidate: fixed-offset daily/weekly reminders with atomic next-occurrence advancement, restart recovery, backlog skipping, migration and series cancellation. Auto Assistant estimate 94% (previously 88%); overall arithmetic mean 81.1%, rounded 81%. Actual host routing, DST-aware calendar recurrence and exact original plugin parity remain unverified or out of scope. Desktop acceptance unchanged.
+0.36.0: fixed-offset daily/weekly reminders with atomic next-occurrence advancement, restart recovery, backlog skipping, migration and series cancellation. Auto Assistant estimate 94% (previously 88%); natural dialogue continuation remains 62%. Equal-weight arithmetic mean 81.1%, rounded 81%. Actual host routing, DST-aware calendar recurrence and exact original plugin parity remain unverified or out of scope. Desktop acceptance unchanged; Core CI passes on Linux/Windows/macOS, Native SDK and verified bundle pass.
 
 0.37.0 candidate: direct opt-in reminder speech with saved-command precedence, shared native speech slot and short greetings. Preserves the Windows migration-test handle fix (earlier 0.36.0 CI failed during temporary file cleanup). Auto Assistant estimate 96% (94 previously), overall 81.25%, rounded 81%. No additional dialogue percentage until live behavior verified; desktop acceptance remains 20%.

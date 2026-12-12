@@ -17,7 +17,7 @@ The feature is off by default. It reuses the existing `fire_trigger` permission 
 - `personal_reminder_list(scope)`: list pending, missed and uncertain reminders in that scope.
 - `personal_reminder_cancel(scope, reminder_id)`: cancel one pending reminder by its exact returned ID.
 
-Allowed scopes are personal, work, development and gaming. Titles are limited to 160 printable characters. A reminder must be at least 30 seconds and no more than 365 days in the future. The original offset is retained for display; scheduling uses UTC.
+Allowed scopes are personal, work, development and gaming. Titles are limited to 160 printable characters. A reminder must be at least 30 seconds and no more than 365 days in the future. The original offset is retained for display; scheduling uses UTC. Daily and weekly recurrence preserve that fixed offset; they do not infer an IANA timezone or adjust for daylight-saving-time changes. Recreate the series if the local UTC offset changes.
 
 ## Delivery behavior
 
