@@ -150,6 +150,22 @@ class MediaTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(result["accepted"])
         p.try_pause_async.assert_not_awaited()
 
+    async def test_placeholder_timeline(self):
+        p=player("ru.yandex.desktop.music")
+        p.get_playback_info().controls.is_playback_position_enabled=True
+        p.get_timeline_properties.return_value=SimpleNamespace(
+            position=timedelta(seconds=0),start_time=timedelta(seconds=0),
+            end_time=timedelta(milliseconds=15),min_seek_time=timedelta(seconds=0),
+            max_seek_time=timedelta(milliseconds=15))
+        p.try_change_playback_position_async=AsyncMock(return_value=True)
+        c,_=self.controller([p]);c.configure(True)
+        row=(await c.sessions("ru.yandex.desktop.music"))["sessions"][0]
+        self.assertEqual(row["timeline_status"],"unreliable")
+        self.assertEqual(row["reported_duration_seconds"],0.015)
+        self.assertNotIn("seek",row["commands"])
+        self.assertEqual((await c.control("ru.yandex.desktop.music","seek","0.01"))["status"],"timeline_unavailable")
+        p.try_change_playback_position_async.assert_not_awaited()
+
     async def test_empty(self):
         c,_=self.controller([]);c.configure(True)
         self.assertEqual((await c.sessions())["sessions"],[])

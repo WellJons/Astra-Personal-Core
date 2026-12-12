@@ -24,6 +24,10 @@ def timeline_values(session):
     position=max(0,ticks(info.position)-start)
     result={"position_seconds":position/10_000_000,
             "duration_seconds":duration/10_000_000}
+    # Some desktop clients publish a near-zero placeholder for normal songs.
+    # Do not infer the correct duration or permit seeking on that timeline.
+    if duration<10_000_000 or position>duration:
+        return {"timeline_status":"unreliable","reported_duration_seconds":duration/10_000_000,"reported_position_seconds":position/10_000_000,"duration_seconds":0.0},None
     try:
         low=max(0,ticks(info.min_seek_time)-start)
         high=min(duration,ticks(info.max_seek_time)-start)

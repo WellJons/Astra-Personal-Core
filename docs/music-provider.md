@@ -40,3 +40,7 @@ Search supports terms across artist/title/playlist, with exact and phrase matche
 
 ## 0.55.0 native-first playback
 Use Astra's native direct music tools where available. Otherwise personal_music_play_request prepares a supported service search URL plus exact expected metadata from a requested title/artist or saved track ID. The host can use its existing authorized browser/app tools to inspect results and start the requested track. The plugin does not itself call those tools. personal_music_verify reads one selected GSMTC session; title+artist and PLAYING indicate matching reported playback, not audible sound or verification of a browser's service. Title-only matches are weaker. No automatic clicking, login, payment or retry. Native browser capability, service search routes and actual playback require desktop acceptance.
+
+
+## 1.0.1
+Desktop is the default destination for personal_music_play_request. Use native app discovery/launch and accessibility controls first. Browser is an explicit alternative only. A missing media session is not proof that the app is closed. Reported timeline durations below one second or positions beyond duration are treated as unreliable, and seeking is refused. No guessed duration, new dependencies or automatic coordinate clicks. Native desktop invocation still requires actual host testing.

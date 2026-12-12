@@ -33,3 +33,5 @@ A19: request a specific title and artist in a supported signed-in service, then 
 A20: with Astra and other writers closed, create and verify a local state backup, import a newer verified bundle through native UI and confirm existing preferences, project revisions, journal, cases, saved music and app aliases remain intact. Record missing stores separately. Test rollback only on a disposable copy, not the owner's only data.
 
 A20 additional check: verify format 2 backup includes the handoff store if present and that copied one-time authorizations cannot be consumed. Legacy format 1 backups remain readable; they did not include that store. Do not restore expired or previously consumed authorization records or pending launch/dispatch state blindly.
+
+1.0.1 observed issue: Yandex Music desktop window remains open after GSMTC session disappears; host attempted coordinate clicking and failed. Test desktop-first handoff with missing session and preferred app set, and verify no unrelated Chrome playback. A near-zero timeline must not offer seek. Direct UI action remains unverified.

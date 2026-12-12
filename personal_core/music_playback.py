@@ -6,17 +6,20 @@ from .music_library import clean
 def _norm(value):
     return " ".join(unicodedata.normalize("NFKC",value).casefold().split())
 
-def playback_request(service,title,artist=""):
+def playback_request(service,title,artist="",destination="desktop"):
+    if destination not in ("desktop","browser"):raise ValueError("Invalid playback destination")
     title=clean(title,140);artist=clean(artist,90,False)
     query=" ".join(x for x in (artist,title) if x)
     # Keep the entire title. Fall back to the title for unusually long queries.
     if len(query)>200:query=title
     result=music_search_link(service,query)
     return {**result,"status":"ready","title":title,"artist":artist,"query":query,
+            "destination":destination,"browser_fallback_allowed":destination=="browser",
+            "desktop_app_id_hint":"ru.yandex.desktop.music" if service=="yandex" and destination=="desktop" else None,
             "host_actions_required":True,"account_access":False,"service_verified":False,
             "steps":[
-                "Use the host's existing music/catalogue playback tool if available for this service.",
-                "Otherwise use an authorized native browser or app interaction to open the supplied search URL, or search the service's already open interface. Select the matching title and artist and start playback only when requested. Do not select an arbitrary first result.",
+                "For desktop destination, use the installed service app: find its existing window, or launch it with the native app launcher if absent. A missing Windows media session does not mean the app is closed. Search inside that app, using native accessibility element invocation or documented keyboard shortcuts rather than guessed screen coordinates. Prefer the selected app's media session for transport. Do not open the URL in a browser unless the user requests browser playback.",
+                "For browser destination only, use the supplied URL with authorized native browser tools. In either destination choose the matching title and artist, not an arbitrary first result. If no suitable desktop controls exist, report the specific blocker instead of silently switching destinations.",
                 "Inspect the visible player or use personal_music_verify with the actual selected media target and expected title/artist. Browser media metadata does not prove which site is playing.",
                 "If login, a payment, an unavailable tool or ambiguous results prevent playback, report that blocker; do not claim success or request credentials."
             ],"note":"This packet prepares a native workflow; no click, browser launch, catalogue search or playback has happened."}

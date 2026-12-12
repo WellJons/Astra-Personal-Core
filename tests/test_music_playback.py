@@ -12,6 +12,13 @@ class PlaybackTest(unittest.TestCase):
         self.assertEqual(playback_request("spotify","x"*140,"y"*90)["query"],"x"*140)
         for args in (("x","Song",""),("vk","",""),("vk","a\n","")):
             with self.assertRaises(ValueError):playback_request(*args)
+    def test_desktop_destination(self):
+        p=playback_request("yandex","Song","Artist")
+        self.assertEqual(p["destination"],"desktop")
+        self.assertEqual(p["desktop_app_id_hint"],"ru.yandex.desktop.music")
+        self.assertFalse(p["browser_fallback_allowed"])
+        self.assertTrue(playback_request("yandex","Song",destination="browser")["browser_fallback_allowed"])
+        with self.assertRaises(ValueError):playback_request("yandex","Song",destination="other")
     def test_verify(self):
         row={"app_id":"Browser","title":"Song","artist":"Artist","playback":"PLAYING"}
         def check(**updates):

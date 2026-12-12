@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.1
+- Desktop-first music handoff, explicit browser destination, no assumption that a missing media session means a closed application.
+- Prefer the configured exact player for ordinary music commands and reject implausible near-zero media timelines for seeking.
+- Addresses desktop acceptance findings; actual native UI invocation remains host-dependent.
+
 ## 1.0.0 — feature-complete baseline for desktop acceptance
 - Freeze the feature set for the first full desktop installation; live acceptance still required.
 - Include the seventh known SQLite store (handoffs) in backup format 2, revoke copied one-time handoff authorizations, retain verification of legacy format 1 backups.

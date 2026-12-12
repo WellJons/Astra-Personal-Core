@@ -424,8 +424,8 @@ class PersonalCorePlugin(Plugin):
         try:return await asyncio.to_thread(record_outcome,scope,lesson_id,lesson_hash,case_key,outcome)
         except (ValueError,OSError,sqlite3.Error):return {"status":"invalid_or_unavailable","saved":False}
 
-    @tool("Prepare a requested music playback handoff to Astra's available native music, browser or computer tools. Supply a title and optional artist, or an exact saved track_id (requires enabled local collection); service defaults to the owner's configured music service. Use for explicit play requests when a native direct catalogue playback tool is insufficient. Returns a search URL and expected metadata, not actual playback. Continue within the same authorized turn using existing host tools if available; inspect the actual UI before choosing a result, and verify afterward. Never ask for credentials, purchase music, bypass host approvals or claim a prepared URL played a track.")
-    async def personal_music_play_request(self,title: str="",artist: str="",service: str="",track_id: int=0):
+    @tool("Prepare a requested music playback handoff to Astra's available native music, browser or computer tools. Supply a title and optional artist, or an exact saved track_id (requires enabled local collection); service defaults to the owner's configured music service. Use for explicit play requests when a native direct catalogue playback tool is insufficient. Desktop is the default destination: find or launch the installed player using host tools, even if its media session is missing. Search inside that app. Use destination=browser only when the user requests the browser. Returned URL is reference only for desktop; never open it automatically. Continue within the same authorized turn using existing host tools if available; inspect the actual UI before choosing a result, and verify afterward. Never ask for credentials, purchase music, bypass host approvals or claim a prepared URL played a track.")
+    async def personal_music_play_request(self,title: str="",artist: str="",service: str="",track_id: int=0,destination: str="desktop"):
         try:
             service=service or self.music_service
             if type(track_id) is not int or track_id<0:raise ValueError("Invalid ID")
@@ -434,8 +434,8 @@ class PersonalCorePlugin(Plugin):
                 if not self.music_library_enabled:return {"status":"disabled","starts_playback":False}
                 track=await asyncio.to_thread(lambda:local_library().get(track_id,service))
                 if track is None:return {"status":"not_found","starts_playback":False}
-                return {**playback_request(service,track["title"],track["artist"]),"track_id":track_id}
-            return playback_request(service,title,artist)
+                return {**playback_request(service,track["title"],track["artist"],destination),"track_id":track_id}
+            return playback_request(service,title,artist,destination)
         except (ValueError,OSError,RuntimeError,sqlite3.Error):return {"status":"invalid_or_unavailable","starts_playback":False}
 
     @tool("After a requested playback action, verify the expected title and artist against one live opted-in Windows media session. Target must be the actual exact selected app ID, or current/preferred when explicitly intended. One read-only snapshot, no automatic retry or control. Matching title+artist and PLAYING means reported matching playback; title-only match is weaker. Browser metadata does not identify a service or prove audible sound. If metadata differs, use visible host UI to inspect, do not click repeatedly or claim playback.")
@@ -555,7 +555,7 @@ class PersonalCorePlugin(Plugin):
     async def personal_media_sessions(self,target: str=""):
         return await self.media.sessions(target)
 
-    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous, stop, toggle (empty value); seek (value is seconds from track start), seek_relative (signed seconds from live position, requires seek capability), shuffle (on/off), repeat (off/track/context). Use only commands supported by the session; read its seek range before seeking. Use preferred only for the owner-configured preferred player; do not silently substitute another app. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
+    @tool("Fallback for explicit user-requested playback controls when native Astra controls cannot target the desired app. Choose exact app_id returned by personal_media_sessions, or current only for an explicitly requested current media session. Commands: play, pause, next, previous, stop, toggle (empty value); seek (value is seconds from track start), seek_relative (signed seconds from live position, requires seek capability), shuffle (on/off), repeat (off/track/context). Use only commands supported by the session; read its seek range before seeking. Use preferred for ordinary music transport requests when the owner has configured a preferred player. Use current only when explicitly intended. If no_session, the player may still be open: inspect the intended app with native tools, not another media session or browser. Do not silently substitute another app. Do not retry an uncertain request. Does not search catalogues, launch apps or change account data.")
     async def personal_media_control(self, app_id: str, command: str, value: str=""):
         return await self.media.control(app_id,command,value)
 
