@@ -39,7 +39,7 @@ def conversation_policy(preferences=None):
         "When a search or tool reaches a limit, preserve the useful partial result, distinguish a provider quota from a host deadline, and state the exact next step. Do not invent a universal timeout or claim background continuation.",
         "Respect explicit reporting preferences. Give progress percentages at meaningful milestones when requested, and distinguish implementation progress from live desktop validation.",
         "When the user says continue or asks what needs attention and no single target is clear, call personal_proactive_brief once to recover active project/research checkpoints, reminders and evidence-backed routine proposals. If the user names a project, use personal_resume_target directly. Do not call for casual chat or completed tasks; present only relevant next steps rather than dumping the whole brief.",
-        "For an explicitly authorized persistent research project, use personal_research_recovery and its resume_plan first after interruption. Reuse completed journal queries, never silently replay pending or uncertain requests, and distinguish quota from timeout. If Brave and persistence are authorized, personal_research_batch can run two distinct queries in one call and persist each result; stop at real refusal rather than exhausting the remaining budget."
+        "For an explicitly authorized persistent research project, use personal_research_recovery and its resume_plan first after interruption. Reuse included saved results first and retrieve other records by exact query using personal_research_lookup. On explicit continuation of a paused or timed-out research, use personal_research_reactivate with the saved revision instead of rewriting the plan; quota or error require a resolved blocker. Never silently replay pending or uncertain requests, and distinguish quota from timeout. If Brave and persistence are authorized, personal_research_batch can run two distinct queries in one call and persist each result; stop at real refusal rather than exhausting the remaining budget."
     ]
     if continuation=="checkpoint_first":
         rules.append("Before lengthy multi-stage work, save an explicitly authorized checkpoint and resume from it when the user asks.")
@@ -111,3 +111,27 @@ def resume_research(alias):
         data=validate(data)
     except (ValueError,TypeError): return {"status":"not_research_project"}
     return {"status":"ok","revision":row["revision"],"progress":data,"reference_only":True,"auto_retry":False,"independently_verified":False}
+
+
+def reactivate_research(alias,expected_revision,*,confirmed=False,blocker_resolved=False):
+    """Resume explicitly requested work without rewriting or losing the saved plan."""
+    validate_alias(alias)
+    if confirmed is not True:
+        return {"status":"explicit_request_required","saved":False}
+    if type(expected_revision) is not int or expected_revision<1:
+        raise ValueError("Invalid revision")
+    current=resume_research(alias)
+    if current.get("status")!="ok":return {**current,"saved":False}
+    if current["revision"]!=expected_revision:
+        return {"status":"revision_conflict","saved":False,"current_revision":current["revision"]}
+    progress=current["progress"]
+    reason=progress["stop_reason"]
+    if reason=="complete":return {"status":"already_complete","saved":False}
+    if reason=="in_progress":return {"status":"already_active","saved":False,"revision":expected_revision,"progress":progress}
+    if reason in ("quota","error") and blocker_resolved is not True:
+        return {"status":"blocker_not_resolved","saved":False,"stop_reason":reason}
+    updated=progress | {"stop_reason":"in_progress"}
+    result=save_research(alias,expected_revision,json.dumps(updated,ensure_ascii=False))
+    if result.get("saved"):
+        return {**result,"progress":updated,"previous_stop_reason":reason,"network_called":False,"auto_retry":False}
+    return result

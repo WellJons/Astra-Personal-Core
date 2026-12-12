@@ -11,3 +11,7 @@ Version 0.24.0 also checks known provider cooldown/auth refusal before reserving
 ## 0.34.0
 
 The existing search tool checks the local journal before provider availability, and existing records can be read from enabled paused, blocked or completed research at the current revision. New queries still require an active checkpoint. The new personal_research_batch accepts queries_json as a JSON array of one or two distinct queries, with the same explicit Brave and persistence authorization as the single-query tool. Each result is persisted before the next query; stop on any refusal, pending, uncertain or incomplete result. The response includes completed records and any unattempted suffix. No automatic retries, extra network permissions, or host deadline changes. The recovery packet groups completed, uncertain and refused queries and gives a next action plus current provider status. Failed saved queries are not silently reissued.
+
+
+## 0.42.0
+Recovery includes up to three completed records along with the index; other records can be read by exact normalized query through personal_research_lookup, even when the provider is unavailable. personal_research_reactivate uses the saved revision and explicit user request to resume a paused/interrupted plan without rewriting existing findings or sources. A quota/error blocker must be resolved first; completed research remains closed. This changes only the checkpoint, not previous query states. Failed/pending/uncertain queries are not retried. No host deadline extension or automatic new search.

@@ -3,6 +3,7 @@ import json
 from collections import Counter
 from .checkpoints import checkpoint_db,local_checkpoints
 from .research import validate_alias,MARKER,validate
+from .research_journal import decode, PAGE
 
 def recovery_packet(cp,alias):
     validate_alias(alias)
@@ -19,6 +20,8 @@ def recovery_packet(cp,alias):
             progress=validate(progress)
         except (ValueError,TypeError):return {"status":"not_research_project"}
         rows=db.execute("SELECT query,state,revision,created_at FROM research_queries WHERE alias=? ORDER BY created_at DESC,query_key LIMIT 30",(alias,)).fetchall()
+        saved=db.execute("SELECT * FROM research_queries WHERE alias=? AND state='complete' ORDER BY created_at DESC,query_key LIMIT ?",(alias,PAGE)).fetchall()
+        saved_results=[decode(r) for r in saved]
         counts=Counter(r["state"] for r in rows)
         # A pending record could still be running in another process; never replay it.
         queries=[dict(r) for r in rows]
@@ -36,11 +39,13 @@ def recovery_packet(cp,alias):
     }[reason]
     return {"status":"ok","alias":alias,"revision":row["revision"],"state":row["state"],"progress":progress,
             "saved_at_utc":row["created_at"],"query_counts":dict(counts),"queries":queries,
-            "journal_tool":"personal_research_journal","reference_only":True,"network_called":False,"auto_retry":False,
+            "saved_results":saved_results,"more_completed_results":len(completed)>len(saved_results),
+            "journal_tool":"personal_research_journal","lookup_tool":"personal_research_lookup","reference_only":True,"network_called":False,"auto_retry":False,
             "resume_plan":{"next_action":next_action,"completed_queries":completed,"uncertain_queries":uncertain,
                            "refused_queries":refused,"new_search_requires_active_checkpoint":row["state"]!="active",
-                           "batch_tool":"personal_research_batch"},
-            "note":"Read saved result pages before searching again. Pending or uncertain requests may have been billed or still be running. Do not retry automatically. Search snippets are not verified findings."}
+                           "batch_tool":"personal_research_batch",
+                           "reactivate_tool":"personal_research_reactivate" if reason in ("timeout","user_pause","quota","error") else None},
+            "note":"Reuse included saved results first; retrieve additional relevant records by exact query or page before searching again. Pending or uncertain requests may have been billed or still be running. Do not retry automatically. Search snippets are not verified findings."}
 
 def recover_research(alias):
     if not checkpoint_db().is_file():return {"status":"unavailable"}

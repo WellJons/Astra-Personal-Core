@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from personal_core.checkpoints import Checkpoints
 from personal_core.store import Store
-from personal_core.research import save_research,resume_research,research_plan,conversation_policy,validate
+from personal_core.research import save_research,resume_research,research_plan,conversation_policy,validate,reactivate_research
 
 class ResearchTest(unittest.TestCase):
     def setUp(self):
@@ -19,6 +19,21 @@ class ResearchTest(unittest.TestCase):
         self.assertEqual(r["progress"],self.data)
         self.assertFalse(r["auto_retry"])
         self.assertEqual(save_research("research-demo",0,json.dumps(self.data))["status"],"revision_conflict")
+    def test_reactivate_preserves_progress(self):
+        save_research("research-demo",0,json.dumps(self.data))
+        self.assertEqual(reactivate_research("research-demo",1)["status"],"explicit_request_required")
+        result=reactivate_research("research-demo",1,confirmed=True)
+        self.assertTrue(result["saved"])
+        self.assertEqual(result["progress"],self.data|{"stop_reason":"in_progress"})
+        self.assertFalse(result["network_called"])
+        self.assertEqual(reactivate_research("research-demo",1,confirmed=True)["status"],"revision_conflict")
+        self.assertEqual(reactivate_research("research-demo",2,confirmed=True)["status"],"already_active")
+    def test_reactivate_blocker_and_complete(self):
+        save_research("research-demo",0,json.dumps(self.data|{"stop_reason":"quota"}))
+        self.assertEqual(reactivate_research("research-demo",1,confirmed=True)["status"],"blocker_not_resolved")
+        self.assertTrue(reactivate_research("research-demo",1,confirmed=True,blocker_resolved=True)["saved"])
+        save_research("research-demo",2,json.dumps(self.data|{"stop_reason":"complete","pending":""}))
+        self.assertEqual(reactivate_research("research-demo",3,confirmed=True)["status"],"already_complete")
     def test_disable(self):
         self.k.set_enabled("research-demo",False,confirmed=True)
         self.assertEqual(resume_research("research-demo")["status"],"unavailable")

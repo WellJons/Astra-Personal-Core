@@ -60,6 +60,17 @@ class ResearchJournal:
                 return {"status":"not_saved","saved":False}
             row=db.execute("SELECT * FROM research_queries WHERE alias=? AND request_id=?",(alias,ident)).fetchone()
             return {"status":"saved","saved":True,"record":decode(row),"reference_only":True}
+    def lookup(self,alias,query):
+        validate_alias(alias)
+        key=query_key(query_text(query))
+        with self.cp.store.connect() as db:
+            db.execute("BEGIN")
+            if not db.execute("SELECT 1 FROM checkpoint_projects WHERE alias=? AND enabled=1",(alias,)).fetchone():
+                return {"status":"unavailable","network_called":False}
+            row=db.execute("SELECT * FROM research_queries WHERE alias=? AND query_key=?",(alias,key)).fetchone()
+            if row is None:return {"status":"not_found","network_called":False}
+            return {"status":"ok","record":decode(row),"reference_only":True,"network_called":False}
+
     def page(self,alias,offset=0):
         validate_alias(alias)
         if type(offset) is not int or not 0<=offset<=MAX_QUERIES:raise ValueError("Invalid offset")
@@ -77,6 +88,12 @@ def journal_page(alias,offset=0):
         if not checkpoint_db().is_file():return {"status":"unavailable","records":[]}
         return ResearchJournal(local_checkpoints()).page(alias,offset)
     except (ValueError,OSError,sqlite3.Error):return {"status":"unavailable","records":[]}
+
+def journal_lookup(alias,query):
+    try:
+        if not checkpoint_db().is_file():return {"status":"unavailable","network_called":False}
+        return ResearchJournal(local_checkpoints()).lookup(alias,query)
+    except (ValueError,OSError,sqlite3.Error):return {"status":"unavailable","network_called":False}
 
 async def journal_search(provider,alias,revision,query):
     try:

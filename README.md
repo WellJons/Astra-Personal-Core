@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.42.0
+- Research recovery now includes up to three completed search records and exact-query journal lookup, independent of provider availability.
+- Explicit reactivation of interrupted research preserves findings, sources and pending questions; quota/error require a resolved blocker. No automatic replay.
+- Research continuation suggestions use full recovery, and named project resolution includes autosave status without a second lookup.
+
 ## 0.41.0
 - Bilingual technical keyword matching, symptom relevance, explicit historical outcome signals, and guidance to avoid repeating failed diagnostics. Owner-reviewed knowledge boundaries unchanged.
 - Local playlist overview, move by track ID without destructive duplicate merging, and explicit save-current-track using one Windows media snapshot. Existing opt-ins; no streaming account access or new permissions.

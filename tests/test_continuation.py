@@ -41,6 +41,7 @@ class ContinuationTest(unittest.TestCase):
         self.assertEqual(item["findings"],"One source")
         self.assertEqual(item["sources"],[])
         self.assertEqual(item["next_step"],"Read next source")
+        self.assertEqual(item["resume_tool"],"personal_research_recovery")
     def test_snooze_persistent(self):
         rev=self.add("demo")
         self.assertTrue(self.c.feedback("demo",rev,"snooze_24h",self.now)["saved"])
@@ -71,6 +72,7 @@ class ContinuationTest(unittest.TestCase):
         self.add("new-project")
         r=self.c.resolve("OLD-PROJECT")
         self.assertEqual(r["checkpoint"]["alias"],"old-project")
+        self.assertEqual(r["checkpoint"]["autosave"],0)
         self.assertFalse(r["auto_resume"])
         self.assertEqual(self.c.resolve("project")["status"],"ambiguous")
         self.k.set_enabled("old-project",False,confirmed=True)

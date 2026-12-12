@@ -20,6 +20,13 @@ class JournalTest(unittest.TestCase):
         page=ResearchJournal(self.cp).page("research-test")
         self.assertEqual(page["records"][0]["results"],[{"title":"Docs"}])
         self.assertEqual(self.j.reserve("research-test",1,"python docs")["status"],"existing")
+    def test_lookup_exact_and_disabled(self):
+        r=self.j.reserve("research-test",1,"python docs")
+        self.j.finish("research-test",r["request_id"],"complete",[{"title":"Docs"}])
+        self.assertEqual(self.j.lookup("research-test","python  docs")["record"]["results"],[{"title":"Docs"}])
+        self.assertEqual(self.j.lookup("research-test","python")["status"],"not_found")
+        self.cp.set_enabled("research-test",False,confirmed=True)
+        self.assertEqual(self.j.lookup("research-test","python docs")["status"],"unavailable")
     def test_revision_and_disabled(self):
         self.assertEqual(self.j.reserve("research-test",2,"test")["status"],"revision_conflict")
         r=self.j.reserve("research-test",1,"test")

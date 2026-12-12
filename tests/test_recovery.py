@@ -46,6 +46,8 @@ class RecoveryTest(unittest.TestCase):
         self.assertEqual(packet["query_counts"],{"complete":1,"pending":1})
         self.assertEqual(packet["progress"],progress)
         self.assertEqual(packet["resume_plan"]["completed_queries"],["first query"])
+        self.assertEqual(packet["saved_results"][0]["results"],[{"title":"Docs"}])
+        self.assertFalse(packet["more_completed_results"])
         self.assertEqual(packet["resume_plan"]["uncertain_queries"],["second query"])
         self.assertEqual(packet["resume_plan"]["next_action"],"read_saved_results_then_continue")
         self.assertFalse(packet["network_called"]);self.assertFalse(packet["auto_retry"])

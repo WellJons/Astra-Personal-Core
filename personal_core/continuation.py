@@ -40,7 +40,7 @@ def candidate(row):
     blockers=row["blockers"] if "blockers" in row.keys() else ""
     return {"alias":row["alias"],"title":row["title"],"revision":row["revision"],"kind":kind,
             "state":state,"summary":summary,"blockers":blockers,"next_step":next_step,
-            "saved_at_utc":row["created_at"],"resume_tool":"personal_research_resume" if kind=="research" else "personal_project_resume",
+            "saved_at_utc":row["created_at"],"resume_tool":"personal_research_recovery" if kind=="research" else "personal_project_resume",
             **extra}
 
 class Continuation:
@@ -69,7 +69,8 @@ class Continuation:
         def norm(value):return unicodedata.normalize("NFKC",value).casefold()
         q=norm(text_check(query,100))
         with self.checkpoints.store.connect() as db:
-            rows=db.execute("""SELECT p.alias,p.title,p.revision,h.state,h.summary,h.next_step,h.blockers,h.created_at
+            rows=db.execute("""SELECT p.alias,p.title,p.revision,h.state,h.summary,h.next_step,h.blockers,h.created_at,
+                EXISTS(SELECT 1 FROM checkpoint_autosave a WHERE a.alias=p.alias) AS autosave
                 FROM checkpoint_projects p LEFT JOIN checkpoint_history h ON h.alias=p.alias AND h.revision=p.revision
                 WHERE p.enabled=1 ORDER BY p.alias LIMIT 50""").fetchall()
         ranked=[]
