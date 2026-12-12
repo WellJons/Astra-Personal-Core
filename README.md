@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.46.0
+- Restore 0.43.0 activity context, scoped initiative and prioritized reminders without losing 0.44/0.45 app features.
+- Combined read-only diagnostic context for RTSP, republish, VPN and SMTP: guide, observation schema, assessment and optional published historical lessons in one call.
+
 ## 0.45.0
 - Complete owner-managed local app allowlist workflow: register an exact executable by full path, inspect running state, request a launch through the existing owner-approval flow, and unregister an alias (revoking pending launch requests).
 - Registration and removal require explicit user intent. Registration never launches; launch requests remain pending for owner approval; removal never stops an already running process.
@@ -9,6 +13,10 @@
 ## 0.44.0
 - On-demand Windows status for only owner-registered applications, matching exact executable image paths and checking the registered binary hash. Reports running, not running, running-unverified, or changed binary.
 - No background process monitor, foreground-window tracking, window titles, command-line capture, file access or process launch/termination. Existing local registration and owner approval remain unchanged.
+
+## 0.43.0
+- Explicit temporary activity mode (work, development, gaming, personal, rest), persisted locally until expiry or clear; included in combined response preferences and proactive brief. No app tracking, notification changes or autonomous actions.
+- Proactive reminders are ranked before truncation, so uncertain/missed items cannot be hidden behind numerous future reminders. Mode limits unrelated routine proposals, not urgent reminders. Independent project-store failures preserve the rest of the brief.
 
 ## 0.42.0
 - Research recovery now includes up to three completed search records and exact-query journal lookup, independent of provider availability.

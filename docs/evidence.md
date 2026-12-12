@@ -12,3 +12,6 @@ py -3.12 -m personal_core.evidence republish
 Сценарий: source=pass, local_stream=pass, transport=pass, republish=fail, receiver=unknown. Ожидается reported_failure, а не подтверждённая причина и не восстановление. Необязательная отправка SMTP не инициируется. Даже reported_checks_passed не является доказательством исправности всей услуги.
 
 Модель сохраняет штатный характер. Отдельный локальный анализатор не использует модель и не выполняет команд.
+
+
+0.46.0: personal_diagnostic_context combines guide, schema and assessment, with optional scope-limited published lessons. It never measures or executes commands. Empty lesson query skips history; a history failure does not invalidate current observations. Prefer one combined call when multiple components are needed.

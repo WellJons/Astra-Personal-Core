@@ -105,17 +105,19 @@ class ReminderStore:
                 "due_at": display, "due_at_utc": _stamp(due), "state": "pending",
                 "recurrence":recurrence,"fixed_offset":True}
 
-    def list(self, scope, limit=20):
+    def list(self, scope, limit=20, *, attention_first=False):
         validate_scope(scope)
         if type(limit) is not int or not 1 <= limit <= 50:
             raise ValueError("Invalid reminder limit")
+        order = ("CASE state WHEN 'uncertain' THEN 0 WHEN 'missed' THEN 1 WHEN 'dispatching' THEN 2 ELSE 3 END"
+                 if attention_first else
+                 "CASE state WHEN 'pending' THEN 0 WHEN 'dispatching' THEN 1 WHEN 'uncertain' THEN 2 ELSE 3 END")
         with self.connect() as db:
             rows = db.execute(
-                """SELECT id,scope,title,due_at_display,due_at_utc,state,created_at,
+                f"""SELECT id,scope,title,due_at_display,due_at_utc,state,created_at,
                           recurrence,last_outcome,last_due_at_utc,skipped_occurrences
                    FROM reminders WHERE scope=? AND state IN ('pending','dispatching','missed','uncertain')
-                   ORDER BY CASE state WHEN 'pending' THEN 0 WHEN 'dispatching' THEN 1 WHEN 'uncertain' THEN 2 ELSE 3 END,
-                            due_at_utc ASC LIMIT ?""",
+                   ORDER BY {order}, due_at_utc ASC, id ASC LIMIT ?""",
                 (scope, limit),
             )
             return {"status": "ok", "reminders": [
