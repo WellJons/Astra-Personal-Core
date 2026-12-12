@@ -100,3 +100,117 @@ jobs:
             exit 0
           fi
           gh release create "$tag" "$bundle" SHA256SUMS.txt conformance.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Personal Core $version (local import)" --notes "Tested local-import bundle. Not an Astra registry listing or automatic installation. Use Astra supported file import."
+
+  registry-stage:
+    name: Prepare opt-in registry release
+    needs: package
+    if: github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core' && vars.ASTRA_REGISTRY_RELEASES == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require owner binding
+        shell: pwsh
+        run: |
+          $p = '.well-known/astra-plugin-owner'
+          if (!(Test-Path -LiteralPath $p -PathType Leaf)) { throw 'Create the owner binding in the official Astra publisher panel before enabling registry releases.' }
+          $line = Get-Content -LiteralPath $p -TotalCount 1
+          if ($line -notmatch '^astra-binding: \S+$') { throw 'Invalid owner binding line.' }
+      - run: python -m pip install "astra-plugin-sdk[test]==0.6.5"
+      - name: Fetch pinned official CLI
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'astra-cli.zip'
+          Invoke-WebRequest 'https://github.com/mihailinl/AstraPlugins/releases/download/cli-v0.5.2/astra-plugin-0.5.2-windows-x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne 'e2e403876b60128c9e08791c87137177416086f2514af48c45738f173b1c52ff') { throw 'Official CLI archive digest mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'astra-cli'
+          Expand-Archive $zip -DestinationPath $dir
+          $exe = @(Get-ChildItem $dir -Recurse -Filter astra-plugin.exe -File)
+          if ($exe.Count -ne 1) { throw 'CLI not found or ambiguous' }
+          $exe[0].Directory.FullName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Stage and test registry variant
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'registry-plugin'
+          python scripts/stage_plugin.py $stage --registry
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          astra-plugin locale --path $stage sync
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          astra-plugin check --strict $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          astra-plugin test $stage
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: registry-stage
+          path: ${{ runner.temp }}/registry-plugin/
+          if-no-files-found: error
+          retention-days: 7
+
+  registry-tag:
+    name: Tag verified registry snapshot and dispatch official release
+    needs: registry-stage
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    concurrency:
+      group: personal-core-registry-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: registry-stage
+          path: registry-plugin
+      - name: Create immutable release tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 - <<'PY'
+          import pathlib,re,tomllib
+          base=pathlib.Path('registry-plugin')
+          root=tomllib.loads(pathlib.Path('plugin.toml').read_text())
+          m=tomllib.loads((base/'plugin.toml').read_text())
+          v=m['plugin']['version']
+          assert m['plugin']['id']=='welljons-personal-core' and v==root['plugin']['version']
+          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',v)
+          assert m['permissions']==root['permissions'] and set(m['permissions'])=={'fire_trigger'}
+          assert m['entry']['args']==['-m','src.personal_core.astra_plugin']
+          expected={p.name for p in pathlib.Path('personal_core').glob('*.py')}
+          actual={p.name for p in (base/'src'/'personal_core').glob('*.py')}
+          assert expected==actual
+          for p in base.rglob('*'):
+              assert not p.is_symlink()
+              if p.is_file():
+                  rel=p.relative_to(base).as_posix()
+                  assert rel in {'plugin.toml','README.md','requirements.txt','locales.lock.json','src/__init__.py'} or re.fullmatch(r'locales/(en|ru)\.json',rel) or (rel.startswith('src/personal_core/') and p.name in expected)
+          for name in expected:
+              assert (base/'src'/'personal_core'/name).read_bytes()==(pathlib.Path('personal_core')/name).read_bytes()
+          print(v)
+          PY
+          )
+          tag="registry-v$version"
+          set +e; git ls-remote --exit-code origin "refs/tags/$tag" >/dev/null; rc=$?; set -e
+          if [[ "$rc" == 0 ]]; then echo "Registry tag already exists; no overwrite. Use the official release workflow for that tag if necessary."; exit 0; fi
+          [[ "$rc" == 2 ]]
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- registry-plugin
+          git -c core.hooksPath=/dev/null commit -m "Registry snapshot $version"
+          git tag "$tag"
+          git push origin "refs/tags/$tag"
+          gh workflow run registry-release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
