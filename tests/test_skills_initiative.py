@@ -1,0 +1,71 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from personal_core.store import Store
+from personal_core.skills import Skills,specification
+from personal_core.initiative import suggestions
+
+class SkillsTest(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        self.store=Store(Path(tmp.name)/"db.sqlite")
+        self.k=Skills(self.store)
+    def draft(self):
+        return self.k.propose("work","my-health",["system.info","system.disk"])
+    def approved(self):
+        p=self.draft()
+        return self.k.review("work",p["id"],p["hash"],True,confirmed=True)
+    def test_validation(self):
+        for steps in ([],["shell"],["system.info","system.info"],["ssh"]):
+            with self.assertRaises(ValueError): specification("health",steps)
+        with self.assertRaises(ValueError): specification("../test",["system.info"])
+    def test_review_and_scope(self):
+        p=self.draft()
+        with self.assertRaises(PermissionError): self.k.review("work",p["id"],p["hash"],True)
+        with self.assertRaises(PermissionError): self.k.prepare_run("work",p["id"],p["hash"])
+        with self.assertRaises(KeyError): self.k.inspect("personal",p["id"])
+        with self.assertRaises(PermissionError): self.k.review("work",p["id"],"wrong",True,confirmed=True)
+    def test_run_once(self):
+        p=self.approved(); r=self.k.prepare_run("work",p["id"],p["hash"])
+        with self.assertRaises(PermissionError): self.k.execute("work",r["id"],p["hash"])
+        done=self.k.execute("work",r["id"],p["hash"],confirmed=True)
+        self.assertEqual(done["state"],"succeeded")
+        self.assertEqual([s["state"] for s in done["steps"]],["succeeded","succeeded"])
+        with self.assertRaises(PermissionError): self.k.execute("work",r["id"],p["hash"],confirmed=True)
+    def test_revoke(self):
+        p=self.approved(); r=self.k.prepare_run("work",p["id"],p["hash"])
+        self.k.revoke("work",p["id"])
+        with self.assertRaises(PermissionError): self.k.execute("work",r["id"],p["hash"],confirmed=True)
+    def test_revoke_mid_run(self):
+        p=self.approved(); r=self.k.prepare_run("work",p["id"],p["hash"])
+        def first():
+            self.k.revoke("work",p["id"]); return {}
+        with patch.dict("personal_core.skills.TOOLS",{"system.info":first}):
+            done=self.k.execute("work",r["id"],p["hash"],confirmed=True)
+        self.assertEqual(done["state"],"stopped")
+        self.assertEqual(done["steps"][1]["state"],"skipped")
+    def test_interrupt(self):
+        p=self.approved(); r=self.k.prepare_run("work",p["id"],p["hash"])
+        def stop(): raise KeyboardInterrupt()
+        with patch.dict("personal_core.skills.TOOLS",{"system.info":stop}):
+            with self.assertRaises(KeyboardInterrupt): self.k.execute("work",r["id"],p["hash"],confirmed=True)
+        with self.assertRaises(PermissionError): self.k.interrupt("work",r["id"])
+        result=self.k.interrupt("work",r["id"],worker_stopped=True)
+        self.assertEqual(result["state"],"uncertain")
+        self.assertEqual([s["state"] for s in result["steps"]],["uncertain","skipped"])
+    def test_suggestions(self):
+        for i in range(3):
+            ident=self.store.enqueue("work","system.info")
+            self.store.transition("work",ident,"queued","running")
+            self.store.transition("work",ident,"running","succeeded",{})
+            with self.store.connect() as db:
+                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE id=?",(f"-{i} days",ident))
+        self.assertEqual(suggestions(self.store,"personal"),[])
+        found=suggestions(self.store,"work")
+        self.assertEqual(found[0]["proposal"]["steps"],["system.info"])
+        self.assertFalse(found[0]["auto_execute"])
+        self.assertEqual(self.k.list("work"),[])
+        self.assertEqual(suggestions(self.store,"work",minimum=4),[])
+
+if __name__=="__main__": unittest.main()
