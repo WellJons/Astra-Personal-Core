@@ -37,3 +37,5 @@ A20 additional check: verify format 2 backup includes the handoff store if prese
 1.0.1 observed issue: Yandex Music desktop window remains open after GSMTC session disappears; host attempted coordinate clicking and failed. Test desktop-first handoff with missing session and preferred app set, and verify no unrelated Chrome playback. A near-zero timeline must not offer seek. Direct UI action remains unverified.
 
 A21: enable window discovery, open a player and editor, minimize one and inspect only its app name. Test multiple monitors and mixed scaling, confirm no guessed click coordinates or unrelated browser control. Request desktop music playback when the media session is absent; inspect matching window candidates and use native accessibility actions. Confirm disabled setting returns no window metadata. No claim of playback from inventory alone.
+
+A22: inspect a fresh editor HWND/PID for a named button or Edit control; verify compact output, no password values, stale or minimized target refused, provider timeout bounded. Repeat with Yandex Music; compare accessible control names to native interaction. Verify actual playback separately.

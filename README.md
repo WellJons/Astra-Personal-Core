@@ -2,6 +2,10 @@
 
 Персональное расширение Astra Desktop: нативный интеллект, голос и характер Астры по существующей подписке. Windows — основная платформа; отдельный Mac mini, сервер или локальная модель для Personal Core не требуются.
 
+## 1.0.3
+- Targeted, bounded read-only UI Automation inspection of one current desktop window using a fixed Windows built-in helper, compact interactive controls and pattern availability, no new dependencies.
+- Update check reports verifier availability and manual import instructions. No automatic import or arbitrary shell access.
+
 ## 1.0.2
 - Opt-in, on-request Windows top-level window discovery independent of media sessions; compact app-name filtering, paging, foreground/minimized/cloaked state, PID, executable basename and physical bounds where supported.
 - Native desktop music handoff includes matching window candidates in the same tool call when enabled.

@@ -70,6 +70,7 @@ def check_update(installed=__version__):
         return {"status":"update_available" if remote>current else "up_to_date" if remote==current else "installed_newer",
                 "installed_version":installed,"latest_version":version,"release_url":BASE+"/tag/local-v"+version,
                 "download_url":assets[name]["url"],"sha256":assets[name]["digest"][7:],"downloaded":False,"installed":False,
+                "official_verifier_available":bool(shutil.which("astra-plugin")),"manual_import_required":True,
                 "registry_listing":False,"note":"Metadata only. Install through Astra's supported file import; verify the package first."}
     except (OSError,ValueError,TypeError):
         return {"status":"unavailable","installed_version":installed,"installed":False,"downloaded":False}
