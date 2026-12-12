@@ -2,6 +2,11 @@
 
 Персональное расширение Astra Desktop: интеллект по существующей подписке, Windows-клиент, Mac mini как сервер. Локальные модели не нужны.
 
+## 0.56.0
+- Operator-only verified backup of known local profile and six SQLite stores, with SHA-256 manifest and offline verification. No overwrite or automatic restore.
+- Regression test for representative older checkpoint/journal schema migration, preserving saved project and research records.
+- Updated installation and rollback instructions for verified GitHub local-import bundles.
+
 ## 0.55.0
 - Native-first playback handoff for a requested title/artist or exact saved track ID, using the configured service unless explicitly overridden.
 - Targeted Windows playback verification with title/artist and reported playing state, distinguishing title-only matches, mismatches and unavailable metadata.

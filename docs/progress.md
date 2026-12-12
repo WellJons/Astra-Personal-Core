@@ -95,3 +95,5 @@ Equal-weight engineering estimates (12 categories), rounded arithmetic mean. Thi
 0.54.0 candidate: targeted media context and saving current track, direct return greeting respects explicit quiet activity, acceptance scenario A18. Implementation estimate ~91%; desktop acceptance remains 20%. Native speech, live playback and actual host latency require acceptance.
 
 0.55.0 candidate: native-first playback handoff, exact saved track retrieval, targeted reported playback verification, acceptance A19. No service-account API or independent UI control implemented; actual native tool availability and playback require desktop testing. Estimated feature readiness ~91%; desktop acceptance remains 20%.
+
+0.56.0 candidate: verified operator backup of known state files, representative legacy schema migration regression test, current installation/rollback guide and acceptance A20. Desktop import, native settings retention and actual backup/restore remain unverified. No automatic restore or silent import.

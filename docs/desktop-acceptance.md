@@ -29,3 +29,5 @@ A17: review saved research sources with duplicate URLs, verify provenance and no
 A18: open two media players, inspect only the intended session, save the current song, and confirm missing/ambiguous targets are not silently replaced. Enable direct return greetings and use an explicit rest/gaming mode; verify greeting suppression and continued reminder delivery. Saved-command listeners are not changed.
 
 A19: request a specific title and artist in a supported signed-in service, then a saved track by ID. Verify host opens/searches the intended service, selects the matching track and checks reported playback or visible player. Test unavailable native browser control, ambiguous results and wrong-track metadata; do not report success from a URL alone. No purchase or sign-in required for testing.
+
+A20: with Astra and other writers closed, create and verify a local state backup, import a newer verified bundle through native UI and confirm existing preferences, project revisions, journal, cases, saved music and app aliases remain intact. Record missing stores separately. Test rollback only on a disposable copy, not the owner's only data.
