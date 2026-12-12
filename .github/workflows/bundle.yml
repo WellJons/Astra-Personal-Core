@@ -104,7 +104,7 @@ jobs:
   registry-stage:
     name: Prepare opt-in registry release
     needs: package
-    if: github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core' && vars.ASTRA_REGISTRY_RELEASES == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: windows-latest
     timeout-minutes: 10
     permissions:
@@ -116,7 +116,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Require owner binding
+      - name: Require owner binding when publishing is enabled
+        if: vars.ASTRA_REGISTRY_RELEASES == 'true'
         shell: pwsh
         run: |
           $p = '.well-known/astra-plugin-owner'
@@ -145,7 +146,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           astra-plugin check --strict $stage
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          astra-plugin test $stage
+          $probe = Join-Path $env:RUNNER_TEMP 'registry-probe'
+          Copy-Item -LiteralPath $stage -Destination $probe -Recurse
+          astra-plugin test $probe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -157,6 +160,7 @@ jobs:
   registry-tag:
     name: Tag verified registry snapshot and dispatch official release
     needs: registry-stage
+    if: vars.ASTRA_REGISTRY_RELEASES == 'true' && github.ref == 'refs/heads/main' && github.repository == 'WellJons/Astra-Personal-Core'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     concurrency:
@@ -181,7 +185,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 - <<'PY'
-          import pathlib,re,tomllib
+          import pathlib,re,tomllib,json
           base=pathlib.Path('registry-plugin')
           root=tomllib.loads(pathlib.Path('plugin.toml').read_text())
           m=tomllib.loads((base/'plugin.toml').read_text())
@@ -190,16 +194,21 @@ jobs:
           assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',v)
           assert m['permissions']==root['permissions'] and set(m['permissions'])=={'fire_trigger'}
           assert m['entry']['args']==['-m','src.personal_core.astra_plugin']
+          assert m['capabilities']==root['capabilities']
+          assert json.loads(m['config']['schema'])==json.loads(root['config']['schema'])
+          assert m['plugin']==dict(root['plugin'],id='welljons-personal-core')
+          assert re.fullmatch(r'astra-binding: \S+',pathlib.Path('.well-known/astra-plugin-owner').read_text(encoding='utf-8').splitlines()[0])
           expected={p.name for p in pathlib.Path('personal_core').glob('*.py')}
           actual={p.name for p in (base/'src'/'personal_core').glob('*.py')}
           assert expected==actual
-          for p in base.rglob('*'):
-              assert not p.is_symlink()
-              if p.is_file():
-                  rel=p.relative_to(base).as_posix()
-                  assert rel in {'plugin.toml','README.md','requirements.txt','locales.lock.json','src/__init__.py'} or re.fullmatch(r'locales/(en|ru)\.json',rel) or (rel.startswith('src/personal_core/') and p.name in expected)
+          allowed={'plugin.toml','README.md','requirements.txt','locales.lock.json','src/__init__.py','locales/en.json','locales/ru.json'} | {'src/personal_core/'+n for n in expected}
+          assert not any(p.is_symlink() for p in base.rglob('*'))
+          assert {p.relative_to(base).as_posix() for p in base.rglob('*') if p.is_file()}==allowed
           for name in expected:
-              assert (base/'src'/'personal_core'/name).read_bytes()==(pathlib.Path('personal_core')/name).read_bytes()
+              assert (base/'src'/'personal_core'/name).read_text(encoding='utf-8')==(pathlib.Path('personal_core')/name).read_text(encoding='utf-8')
+          for name in ('README.md','requirements.txt','locales/en.json','locales/ru.json'):
+              assert (base/name).read_text(encoding='utf-8')==pathlib.Path(name).read_text(encoding='utf-8')
+          assert (base/'src'/'__init__.py').read_text(encoding='utf-8')==''
           print(v)
           PY
           )
