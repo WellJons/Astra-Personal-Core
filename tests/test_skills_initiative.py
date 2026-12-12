@@ -60,7 +60,7 @@ class SkillsTest(unittest.TestCase):
             run=self.k.prepare_run("work",p["id"],p["hash"])
             self.k.execute("work",run["id"],p["hash"],confirmed=True)
             with self.store.connect() as db:
-                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE created_at=(SELECT MAX(created_at) FROM tasks)",(f"-{i} days",))
+                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE id IN (SELECT id FROM tasks ORDER BY rowid DESC LIMIT 2)",(f"-{i} days",))
         result=suggestions(self.store,"work")
         self.assertEqual(len(result),1)
         self.assertEqual({x["tool"] for x in result[0]["observations"]},{"system.info","system.disk"})
@@ -76,7 +76,7 @@ class SkillsTest(unittest.TestCase):
             with patch.dict("personal_core.skills.TOOLS",{"system.info":lambda: (_ for _ in ()).throw(RuntimeError("synthetic"))}):
                 self.k.execute("work",run["id"],p["hash"],confirmed=True)
             with self.store.connect() as db:
-                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE tool='system.info'",(f"-{i} days",))
+                db.execute("UPDATE tasks SET created_at=datetime('now',?) WHERE id=(SELECT id FROM tasks ORDER BY rowid DESC LIMIT 1)",(f"-{i} days",))
         self.assertEqual(suggestions(self.store,"work"),[])
     def test_suggestions(self):
         for i in range(3):
